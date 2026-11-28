@@ -17,14 +17,13 @@ import {
 } from "./tipos";
 import {
   VisorQr3D,
-  inferirModeloDestino,
-  type EstiloComposicion,
 } from "./visor-qr-3d";
 import { LectorQrAdmin } from "./lector-qr-admin";
 import {
   PanelConfigQr3D,
   type ConfiguracionQr3DLocal,
   type PropositoQr,
+  type PresetIluminacion,
 } from "./panel-config-qr3d";
 import {
   asegurarQr3DParaDestino,
@@ -227,9 +226,6 @@ export function PantallaQr({
       typeof informacion?.modelo3dUrl === "string"
         ? informacion.modelo3dUrl
         : "",
-    estilo3d:
-      (informacion?.estilo3d as EstiloComposicion) ||
-      inferirModeloDestino(slug || nombreDestino),
     color3d:
       typeof informacion?.color3d === "string"
         ? informacion.color3d
@@ -237,6 +233,18 @@ export function PantallaQr({
     estrategia3d:
       (informacion?.estrategia3d as "one_time" | "timed" | "static") ||
       "one_time",
+    luzPreset:
+      (informacion?.luzPreset as PresetIluminacion) || "auto",
+    sunAzimuth:
+      typeof informacion?.sunAzimuth === "number" ? informacion.sunAzimuth : -108,
+    sunElevation:
+      typeof informacion?.sunElevation === "number" ? informacion.sunElevation : 40,
+    sunIntensity:
+      typeof informacion?.sunIntensity === "number" ? informacion.sunIntensity : 1.55,
+    ambientIntensity:
+      typeof informacion?.ambientIntensity === "number" ? informacion.ambientIntensity : 0.18,
+    exposure:
+      typeof informacion?.exposure === "number" ? informacion.exposure : 0.96,
   }));
 
   useEffect(() => {
@@ -620,8 +628,15 @@ export function PantallaQr({
                     slugDestino={slug}
                     modeloGlbUrl={config3d.modelo3dUrl || itemQr3d?.model_filename || null}
                     imagenAsignadaUrl={config3d.imagen3dUrl || imagenUrl || null}
-                    colorPrimario={config3d.color3d}
-                    estiloInicial={config3d.estilo3d}
+                    colorPrimario={config3d.color3d || "#14312b"}
+                    configLuz={{
+                      luzPreset: config3d.luzPreset,
+                      sunAzimuth: config3d.sunAzimuth,
+                      sunElevation: config3d.sunElevation,
+                      sunIntensity: config3d.sunIntensity,
+                      ambientIntensity: config3d.ambientIntensity,
+                      exposure: config3d.exposure,
+                    }}
                     onAlternarModoPlano={() => setModoVisual("2d")}
                   />
                 </div>
@@ -795,7 +810,7 @@ export function PantallaQr({
         config={config3d}
         onChangeConfig={(nueva) => {
           setConfig3d(nueva);
-          if (nueva.estilo3d !== config3d.estilo3d) {
+          if (nueva.modelo3dUrl !== config3d.modelo3dUrl) {
             setModoVisual("3d");
           }
         }}

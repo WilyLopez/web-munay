@@ -10,10 +10,8 @@ import { useReintentoAlVencer } from "./usar-reintento-al-vencer";
 import { type DestinoVisita, type PantallaVisitas } from "./tipos";
 import {
   VisorQr3D,
-  inferirModeloDestino,
-  type EstiloComposicion,
 } from "./visor-qr-3d";
-import type { ConfiguracionQr3DLocal } from "./panel-config-qr3d";
+import type { ConfiguracionQr3DLocal, PresetIluminacion } from "./panel-config-qr3d";
 
 type DatosPantalla = Omit<PantallaVisitas, "recientes" | "totalHoy">;
 
@@ -245,14 +243,33 @@ export function PantallaTransmision({
     pantalla?.datos.destino.imagenUrl ||
     destinoSeleccionado?.imagenUrl ||
     null;
-  const estilo3dInicial: EstiloComposicion =
-    (infoDestino?.estilo3d as EstiloComposicion) ||
-    config3dLocal.estilo3d ||
-    (modeloGlb3d ? "modelo_personalizado" : inferirModeloDestino(slugActual || titulo3dMostrado));
   const color3dMostrado =
     (typeof infoDestino?.color3d === "string" && infoDestino.color3d) ||
     config3dLocal.color3d ||
     "#14312b";
+  const configLuzDestino = {
+    luzPreset: (infoDestino?.luzPreset as PresetIluminacion) || config3dLocal.luzPreset || "auto",
+    sunAzimuth:
+      typeof infoDestino?.sunAzimuth === "number"
+        ? infoDestino.sunAzimuth
+        : config3dLocal.sunAzimuth,
+    sunElevation:
+      typeof infoDestino?.sunElevation === "number"
+        ? infoDestino.sunElevation
+        : config3dLocal.sunElevation,
+    sunIntensity:
+      typeof infoDestino?.sunIntensity === "number"
+        ? infoDestino.sunIntensity
+        : config3dLocal.sunIntensity,
+    ambientIntensity:
+      typeof infoDestino?.ambientIntensity === "number"
+        ? infoDestino.ambientIntensity
+        : config3dLocal.ambientIntensity,
+    exposure:
+      typeof infoDestino?.exposure === "number"
+        ? infoDestino.exposure
+        : config3dLocal.exposure,
+  };
 
   const sincronizar = useCallback(
     async function consultar() {
@@ -680,8 +697,7 @@ export function PantallaTransmision({
                     modeloGlbUrl={modeloGlb3d}
                     imagenAsignadaUrl={imagen3dMostrada}
                     colorPrimario={color3dMostrado}
-                    estiloInicial={estilo3dInicial}
-                    permitirSelectorEstilo={true}
+                    configLuz={configLuzDestino}
                     onAlternarModoPlano={() => setModoVisualizacion("clasico")}
                   />
                 ) : (

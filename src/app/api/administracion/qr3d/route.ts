@@ -168,6 +168,12 @@ export async function POST(request: NextRequest) {
     let propositoQr3d = "";
     let imagen3dUrl = "";
     let modelo3dUrl = "";
+    let luzPreset = "auto";
+    let sunAzimuth = -108;
+    let sunElevation = 40;
+    let sunIntensity = 1.55;
+    let ambientIntensity = 0.18;
+    let exposure = 0.96;
     let archivoSubido: File | null = null;
 
     if (contentType.includes("multipart/form-data")) {
@@ -184,6 +190,12 @@ export async function POST(request: NextRequest) {
       propositoQr3d = String(form.get("propositoQr3d") || "");
       imagen3dUrl = String(form.get("imagen3dUrl") || "");
       modelo3dUrl = String(form.get("modelo3dUrl") || "");
+      luzPreset = String(form.get("luzPreset") || "auto");
+      if (form.has("sunAzimuth")) sunAzimuth = Number(form.get("sunAzimuth"));
+      if (form.has("sunElevation")) sunElevation = Number(form.get("sunElevation"));
+      if (form.has("sunIntensity")) sunIntensity = Number(form.get("sunIntensity"));
+      if (form.has("ambientIntensity")) ambientIntensity = Number(form.get("ambientIntensity"));
+      if (form.has("exposure")) exposure = Number(form.get("exposure"));
       const archivo = form.get("archivo") || form.get("image") || form.get("file");
       if (archivo instanceof File && archivo.size > 0) {
         archivoSubido = archivo;
@@ -202,6 +214,12 @@ export async function POST(request: NextRequest) {
         propositoQr3d?: string;
         imagen3dUrl?: string;
         modelo3dUrl?: string;
+        luzPreset?: string;
+        sunAzimuth?: number;
+        sunElevation?: number;
+        sunIntensity?: number;
+        ambientIntensity?: number;
+        exposure?: number;
       };
       accion = body?.accion || "";
       slug = body?.slug || "";
@@ -215,6 +233,12 @@ export async function POST(request: NextRequest) {
       propositoQr3d = body?.propositoQr3d || "";
       imagen3dUrl = body?.imagen3dUrl || "";
       modelo3dUrl = body?.modelo3dUrl || "";
+      if (body?.luzPreset) luzPreset = body.luzPreset;
+      if (body?.sunAzimuth !== undefined) sunAzimuth = Number(body.sunAzimuth);
+      if (body?.sunElevation !== undefined) sunElevation = Number(body.sunElevation);
+      if (body?.sunIntensity !== undefined) sunIntensity = Number(body.sunIntensity);
+      if (body?.ambientIntensity !== undefined) ambientIntensity = Number(body.ambientIntensity);
+      if (body?.exposure !== undefined) exposure = Number(body.exposure);
     }
 
     if (!slug || !accion) {
@@ -294,8 +318,14 @@ export async function POST(request: NextRequest) {
           imagen3dUrl: imagen3dUrl || null,
           modelo3dUrl: modelo3dUrl || null,
           estilo3d: estilo3d || null,
-          color3d: colorPrimary || null,
+          color3d: colorPrimary || "#14312b",
           estrategia3d: rotationStrategy || null,
+          luzPreset: luzPreset || "auto",
+          sunAzimuth: isNaN(sunAzimuth) ? -108 : sunAzimuth,
+          sunElevation: isNaN(sunElevation) ? 40 : sunElevation,
+          sunIntensity: isNaN(sunIntensity) ? 1.55 : sunIntensity,
+          ambientIntensity: isNaN(ambientIntensity) ? 0.18 : ambientIntensity,
+          exposure: isNaN(exposure) ? 0.96 : exposure,
         },
         { metodo: "PUT" }
       );
