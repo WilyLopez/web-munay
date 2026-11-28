@@ -57,6 +57,9 @@ async function Administracion({
             key={seleccionado.slug}
             slug={seleccionado.slug}
             nombreDestino={seleccionado.nombre}
+            destinoId={seleccionado.id}
+            imagenUrl={seleccionado.imagenUrl}
+            informacion={seleccionado.informacion}
           />
         </section>
       ) : (

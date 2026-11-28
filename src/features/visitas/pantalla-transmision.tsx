@@ -8,7 +8,12 @@ import { consultarPantallaPublica, sincronizarPantalla } from "./acciones";
 import { generarEnlaceQr } from "./enlace-qr";
 import { useReintentoAlVencer } from "./usar-reintento-al-vencer";
 import { type DestinoVisita, type PantallaVisitas } from "./tipos";
-import { VisorQr3D } from "./visor-qr-3d";
+import {
+  VisorQr3D,
+  inferirModeloDestino,
+  type EstiloComposicion,
+} from "./visor-qr-3d";
+import type { ConfiguracionQr3DLocal } from "./panel-config-qr3d";
 
 type DatosPantalla = Omit<PantallaVisitas, "recientes" | "totalHoy">;
 
@@ -200,6 +205,54 @@ export function PantallaTransmision({
 
   const destinoSeleccionado =
     destinos.find((d) => d.slug === slugActual) ?? destinos[0];
+
+  const [config3dLocal, setConfig3dLocal] = useState<Partial<ConfiguracionQr3DLocal>>({});
+
+  useEffect(() => {
+    function cargarConfigLocal() {
+      try {
+        const guardado = localStorage.getItem(`munay_config_qr3d_${slugActual}`);
+        if (guardado) {
+          setConfig3dLocal(JSON.parse(guardado) as Partial<ConfiguracionQr3DLocal>);
+        } else {
+          setConfig3dLocal({});
+        }
+      } catch {
+        // ignore
+      }
+    }
+    cargarConfigLocal();
+    window.addEventListener("storage", cargarConfigLocal);
+    return () => window.removeEventListener("storage", cargarConfigLocal);
+  }, [slugActual]);
+
+  const infoDestino = (pantalla?.datos.destino.informacion ?? destinoSeleccionado?.informacion) as
+    | Record<string, unknown>
+    | null
+    | undefined;
+  const titulo3dMostrado =
+    (typeof infoDestino?.tituloQr3d === "string" && infoDestino.tituloQr3d) ||
+    config3dLocal.tituloQr3d ||
+    destinoSeleccionado?.nombre ||
+    "";
+  const modeloGlb3d =
+    (typeof infoDestino?.modelo3dUrl === "string" && infoDestino.modelo3dUrl) ||
+    config3dLocal.modelo3dUrl ||
+    null;
+  const imagen3dMostrada =
+    (typeof infoDestino?.imagen3dUrl === "string" && infoDestino.imagen3dUrl) ||
+    config3dLocal.imagen3dUrl ||
+    pantalla?.datos.destino.imagenUrl ||
+    destinoSeleccionado?.imagenUrl ||
+    null;
+  const estilo3dInicial: EstiloComposicion =
+    (infoDestino?.estilo3d as EstiloComposicion) ||
+    config3dLocal.estilo3d ||
+    (modeloGlb3d ? "modelo_personalizado" : inferirModeloDestino(slugActual || titulo3dMostrado));
+  const color3dMostrado =
+    (typeof infoDestino?.color3d === "string" && infoDestino.color3d) ||
+    config3dLocal.color3d ||
+    "#14312b";
 
   const sincronizar = useCallback(
     async function consultar() {
@@ -566,7 +619,7 @@ export function PantallaTransmision({
                   : "text-[#14312b]"
               }`}
             >
-              {destinoSeleccionado.nombre}
+              {titulo3dMostrado || destinoSeleccionado.nombre}
             </h1>
             <p
               className={`mt-2 text-sm sm:text-base transition-colors ${
@@ -622,7 +675,13 @@ export function PantallaTransmision({
                 {modoVisualizacion === "3d" && urlVisita ? (
                   <VisorQr3D
                     urlVisita={urlVisita}
-                    nombreDestino={destinoSeleccionado.nombre}
+                    nombreDestino={titulo3dMostrado || destinoSeleccionado.nombre}
+                    slugDestino={destinoSeleccionado.slug}
+                    modeloGlbUrl={modeloGlb3d}
+                    imagenAsignadaUrl={imagen3dMostrada}
+                    colorPrimario={color3dMostrado}
+                    estiloInicial={estilo3dInicial}
+                    permitirSelectorEstilo={true}
                     onAlternarModoPlano={() => setModoVisualizacion("clasico")}
                   />
                 ) : (

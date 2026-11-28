@@ -5,17 +5,39 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import QRCode from "qrcode";
 
+export type EstiloComposicion =
+  | "bloques"
+  | "tucume"
+  | "sipan"
+  | "pomac"
+  | "modelo_personalizado";
+
+export function inferirModeloDestino(
+  referencia?: string,
+): "tucume" | "sipan" | "pomac" {
+  const texto = (referencia || "").toLowerCase();
+  if (texto.includes("sipan") || texto.includes("sipán") || texto.includes("tumbas")) {
+    return "sipan";
+  }
+  if (texto.includes("pomac") || texto.includes("pómac") || texto.includes("bosque") || texto.includes("sican")) {
+    return "pomac";
+  }
+  return "tucume";
+}
+
 type PropsVisorQr3D = {
   urlVisita: string;
   nombreDestino: string;
+  slugDestino?: string;
   onAlternarModoPlano?: () => void;
   modeloGlbUrl?: string | null;
+  imagenAsignadaUrl?: string | null;
+  colorPrimario?: string;
   estiloInicial?: EstiloComposicion;
   permitirSelectorEstilo?: boolean;
 };
 
 type EstadoCamara = "perspectiva" | "transicion" | "aerea";
-type EstiloComposicion = "bloques" | "esculpido" | "modelo_personalizado";
 
 type DatosModuloBloque = {
   // Coordenadas exactas en la vista aérea (QR plano escaneable)
@@ -50,8 +72,11 @@ type DatosModuloBloque = {
 export function VisorQr3D({
   urlVisita,
   nombreDestino,
+  slugDestino,
   onAlternarModoPlano,
   modeloGlbUrl,
+  imagenAsignadaUrl,
+  colorPrimario,
   estiloInicial,
   permitirSelectorEstilo = true,
 }: PropsVisorQr3D) {
@@ -62,8 +87,17 @@ export function VisorQr3D({
   const [vistaActual, setVistaActual] = useState<EstadoCamara>("perspectiva");
   const [estiloComposicion, setEstiloComposicion] =
     useState<EstiloComposicion>(
-      estiloInicial ?? (modeloGlbUrl ? "modelo_personalizado" : "bloques")
+      estiloInicial ??
+        (modeloGlbUrl
+          ? "modelo_personalizado"
+          : inferirModeloDestino(slugDestino || nombreDestino))
     );
+
+  useEffect(() => {
+    if (estiloInicial) {
+      setEstiloComposicion(estiloInicial);
+    }
+  }, [estiloInicial]);
   const [segundosRetorno, setSegundosRetorno] = useState(12);
   const [autoRetornoActivo, setAutoRetornoActivo] = useState(true);
   const [cargando, setCargando] = useState(true);
@@ -512,8 +546,24 @@ export function VisorQr3D({
       grupoRaiz.add(baseEscalonada);
     } else {
       // =========================================================================
-      // 3. OPCIÓN ESCULPIDA: PIRÁMIDE MONUMENTAL CONTINUA CON RELIEVE Y RAMPA
+      // 3. LOS 3 MODELOS 3D OFICIALES DE MUNAY (TÚCUME, SIPÁN, PÓMAC)
       // =========================================================================
+      const matRojoSipan = new THREE.MeshStandardMaterial({
+        color: 0x982b1d, // Rojo ocre moche característico de Sipán
+        roughness: 0.72,
+        transparent: true,
+      });
+      const matOcreSican = new THREE.MeshStandardMaterial({
+        color: 0xa6703d, // Adobe dorado arena de Pómac
+        roughness: 0.85,
+        transparent: true,
+      });
+      const matFollajeClaro = new THREE.MeshStandardMaterial({
+        color: 0x336d4a,
+        roughness: 0.75,
+        transparent: true,
+      });
+
       materialesDinamicosRef.current = [
         matAdobe,
         matPiedraGris,
@@ -521,89 +571,281 @@ export function VisorQr3D({
         matVegetacion,
         matMadera,
         matDorado,
+        matRojoSipan,
+        matOcreSican,
+        matFollajeClaro,
       ];
 
-      const n1Geom = new THREE.BoxGeometry(22, 2.2, 22);
-      const nivel1 = new THREE.Mesh(n1Geom, matAdobe);
-      nivel1.position.y = 1.1;
-      nivel1.castShadow = true;
-      nivel1.receiveShadow = true;
-      grupoRaiz.add(nivel1);
+      if (estiloComposicion === "sipan") {
+        // --- MODELO 3D: MUSEO TUMBAS REALES DE SIPÁN ---
+        const baseMuseo = new THREE.Mesh(
+          new THREE.BoxGeometry(23, 2.2, 23),
+          matRojoSipan,
+        );
+        baseMuseo.position.y = 1.1;
+        baseMuseo.castShadow = true;
+        baseMuseo.receiveShadow = true;
+        grupoRaiz.add(baseMuseo);
 
-      const n2Geom = new THREE.BoxGeometry(16.5, 2.0, 16.5);
-      const nivel2 = new THREE.Mesh(n2Geom, matPiedraGris);
-      nivel2.position.y = 3.2;
-      nivel2.castShadow = true;
-      nivel2.receiveShadow = true;
-      grupoRaiz.add(nivel2);
+        const nivel2 = new THREE.Mesh(
+          new THREE.BoxGeometry(17.5, 2.4, 17.5),
+          matRojoSipan,
+        );
+        nivel2.position.y = 3.4;
+        nivel2.castShadow = true;
+        nivel2.receiveShadow = true;
+        grupoRaiz.add(nivel2);
 
-      const n3Geom = new THREE.BoxGeometry(11, 1.8, 11);
-      const nivel3 = new THREE.Mesh(n3Geom, matAdobe);
-      nivel3.position.y = 5.1;
-      nivel3.castShadow = true;
-      nivel3.receiveShadow = true;
-      grupoRaiz.add(nivel3);
+        const nivel3 = new THREE.Mesh(
+          new THREE.BoxGeometry(12, 2.2, 12),
+          matPiedraGris,
+        );
+        nivel3.position.y = 5.7;
+        nivel3.castShadow = true;
+        nivel3.receiveShadow = true;
+        grupoRaiz.add(nivel3);
 
-      const santuarioGeom = new THREE.BoxGeometry(6, 1.2, 6);
-      const santuario = new THREE.Mesh(santuarioGeom, matDorado);
-      santuario.position.y = 6.6;
-      santuario.castShadow = true;
-      santuario.receiveShadow = true;
-      grupoRaiz.add(santuario);
+        // Santuario Superior Dorado del Señor de Sipán
+        const camaraReal = new THREE.Mesh(
+          new THREE.BoxGeometry(6.5, 1.5, 6.5),
+          matDorado,
+        );
+        camaraReal.position.y = 7.5;
+        camaraReal.castShadow = true;
+        camaraReal.receiveShadow = true;
+        grupoRaiz.add(camaraReal);
 
-      // Rampa ceremonial frontal
-      const rampaGeom = new THREE.BoxGeometry(3.2, 0.6, 12);
-      const rampa = new THREE.Mesh(rampaGeom, matPiedraGris);
-      rampa.position.set(0, 2.4, 11.2);
-      rampa.rotation.x = Math.PI / 8.2;
-      rampa.castShadow = true;
-      rampa.receiveShadow = true;
-      grupoRaiz.add(rampa);
+        // Monumental rampa roja de acceso
+        const rampaSipan = new THREE.Mesh(
+          new THREE.BoxGeometry(4.2, 0.7, 14),
+          matRojoSipan,
+        );
+        rampaSipan.position.set(0, 2.8, 12);
+        rampaSipan.rotation.x = Math.PI / 7.5;
+        rampaSipan.castShadow = true;
+        rampaSipan.receiveShadow = true;
+        grupoRaiz.add(rampaSipan);
 
-      // Pasarela moderna y canopy de museo
-      const pasarelaGeom = new THREE.BoxGeometry(2.4, 0.35, 17);
-      const pasarela = new THREE.Mesh(pasarelaGeom, matModerno);
-      pasarela.position.set(-9.5, 0.25, 4);
-      pasarela.castShadow = true;
-      pasarela.receiveShadow = true;
-      grupoRaiz.add(pasarela);
+        // Estandartes dorados ceremoniales flanqueando la rampa
+        [-3.2, 3.2].forEach((px) => {
+          const pilar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.28, 0.32, 4.6),
+            matDorado,
+          );
+          pilar.position.set(px, 2.3, 14.5);
+          pilar.castShadow = true;
+          grupoRaiz.add(pilar);
+        });
+      } else if (estiloComposicion === "pomac") {
+        // --- MODELO 3D: SANTUARIO HISTÓRICO BOSQUE DE PÓMAC ---
+        const huacaBase = new THREE.Mesh(
+          new THREE.BoxGeometry(16, 2.0, 16),
+          matOcreSican,
+        );
+        huacaBase.position.set(0, 1.0, -1.5);
+        huacaBase.castShadow = true;
+        huacaBase.receiveShadow = true;
+        grupoRaiz.add(huacaBase);
 
-      const canopyGeom = new THREE.BoxGeometry(8, 0.2, 8);
-      const canopy = new THREE.Mesh(canopyGeom, matModerno);
-      canopy.position.set(0, 8.2, 0);
-      canopy.castShadow = true;
-      grupoRaiz.add(canopy);
+        const huacaMedia = new THREE.Mesh(
+          new THREE.BoxGeometry(11, 2.1, 11),
+          matAdobe,
+        );
+        huacaMedia.position.set(0, 3.05, -1.5);
+        huacaMedia.castShadow = true;
+        huacaMedia.receiveShadow = true;
+        grupoRaiz.add(huacaMedia);
 
-      const colGeom = new THREE.CylinderGeometry(0.12, 0.12, 1.6);
-      [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5]].forEach(
-        ([cx, cz]) => {
-          const col = new THREE.Mesh(colGeom, matModerno);
-          col.position.set(cx, 7.3, cz);
-          col.castShadow = true;
-          grupoRaiz.add(col);
-        },
-      );
+        const altarSican = new THREE.Mesh(
+          new THREE.BoxGeometry(5.5, 1.4, 5.5),
+          matOcreSican,
+        );
+        altarSican.position.set(0, 4.8, -1.5);
+        altarSican.castShadow = true;
+        grupoRaiz.add(altarSican);
 
-      // Vegetación desértica (Algarrobos)
-      const posicionesArboles = [
-        [-11, -8], [-10, 11], [11, -7], [10, 9], [7, 12], [-6, 13], [12, 2], [-12, -2],
-      ];
-      const copaGeom = new THREE.DodecahedronGeometry(1.0);
-      const troncoGeom = new THREE.CylinderGeometry(0.2, 0.25, 1.2);
+        const solSican = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.5, 1.5, 0.5, 16),
+          matDorado,
+        );
+        solSican.rotation.x = Math.PI / 2;
+        solSican.position.set(0, 5.9, -1.5);
+        solSican.castShadow = true;
+        grupoRaiz.add(solSican);
 
-      posicionesArboles.forEach(([vx, vz], idx) => {
-        const escala = 0.8 + (idx % 3) * 0.35;
-        const tronco = new THREE.Mesh(troncoGeom, matMadera);
-        tronco.position.set(vx, 0.6, vz);
-        tronco.castShadow = true;
-        grupoRaiz.add(tronco);
+        // Sendero ecológico de madera entre los algarrobos
+        const sendero = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 0.25, 16),
+          matMadera,
+        );
+        sendero.position.set(0, 0.15, 7.5);
+        sendero.receiveShadow = true;
+        grupoRaiz.add(sendero);
 
-        const copa = new THREE.Mesh(copaGeom, matVegetacion);
-        copa.position.set(vx, 1.5 * escala + 0.4, vz);
-        copa.scale.set(escala, escala, escala);
-        copa.castShadow = true;
-        grupoRaiz.add(copa);
-      });
+        // Bosque seco denso de algarrobos (14 árboles)
+        const bosqueCoords = [
+          [-11, -10], [-11, -3], [-10, 4], [-11, 10], [-6, 12], [-5, 6],
+          [11, -10], [11, -2], [10, 5], [11, 11], [6, 12], [5, 7],
+          [-7, -11], [7, -11],
+        ];
+        const copaGeom = new THREE.DodecahedronGeometry(1.3);
+        const troncoGeom = new THREE.CylinderGeometry(0.22, 0.35, 1.5);
+        bosqueCoords.forEach(([vx, vz], idx) => {
+          const esc = 0.85 + (idx % 4) * 0.28;
+          const tronco = new THREE.Mesh(troncoGeom, matMadera);
+          tronco.position.set(vx, 0.75, vz);
+          tronco.rotation.z = (idx % 2 === 0 ? 1 : -1) * 0.08;
+          tronco.castShadow = true;
+          grupoRaiz.add(tronco);
+
+          const copa = new THREE.Mesh(
+            copaGeom,
+            idx % 2 === 0 ? matVegetacion : matFollajeClaro,
+          );
+          copa.position.set(vx, 1.9 * esc + 0.4, vz);
+          copa.scale.set(esc * 1.15, esc * 0.85, esc * 1.15);
+          copa.castShadow = true;
+          grupoRaiz.add(copa);
+        });
+      } else {
+        // --- MODELO 3D: COMPLEJO ARQUEOLÓGICO DE TÚCUME (VALLE DE PIRÁMIDES) ---
+        const n1Geom = new THREE.BoxGeometry(22, 2.2, 22);
+        const nivel1 = new THREE.Mesh(n1Geom, matAdobe);
+        nivel1.position.y = 1.1;
+        nivel1.castShadow = true;
+        nivel1.receiveShadow = true;
+        grupoRaiz.add(nivel1);
+
+        const n2Geom = new THREE.BoxGeometry(16.5, 2.0, 16.5);
+        const nivel2 = new THREE.Mesh(n2Geom, matPiedraGris);
+        nivel2.position.y = 3.2;
+        nivel2.castShadow = true;
+        nivel2.receiveShadow = true;
+        grupoRaiz.add(nivel2);
+
+        const n3Geom = new THREE.BoxGeometry(11, 1.8, 11);
+        const nivel3 = new THREE.Mesh(n3Geom, matAdobe);
+        nivel3.position.y = 5.1;
+        nivel3.castShadow = true;
+        nivel3.receiveShadow = true;
+        grupoRaiz.add(nivel3);
+
+        const santuarioGeom = new THREE.BoxGeometry(6, 1.2, 6);
+        const santuario = new THREE.Mesh(santuarioGeom, matDorado);
+        santuario.position.y = 6.6;
+        santuario.castShadow = true;
+        santuario.receiveShadow = true;
+        grupoRaiz.add(santuario);
+
+        // Rampa ceremonial frontal
+        const rampaGeom = new THREE.BoxGeometry(3.2, 0.6, 12);
+        const rampa = new THREE.Mesh(rampaGeom, matPiedraGris);
+        rampa.position.set(0, 2.4, 11.2);
+        rampa.rotation.x = Math.PI / 8.2;
+        rampa.castShadow = true;
+        rampa.receiveShadow = true;
+        grupoRaiz.add(rampa);
+
+        // Pasarela moderna y canopy de museo
+        const pasarelaGeom = new THREE.BoxGeometry(2.4, 0.35, 17);
+        const pasarela = new THREE.Mesh(pasarelaGeom, matModerno);
+        pasarela.position.set(-9.5, 0.25, 4);
+        pasarela.castShadow = true;
+        pasarela.receiveShadow = true;
+        grupoRaiz.add(pasarela);
+
+        const canopyGeom = new THREE.BoxGeometry(8, 0.2, 8);
+        const canopy = new THREE.Mesh(canopyGeom, matModerno);
+        canopy.position.set(0, 8.2, 0);
+        canopy.castShadow = true;
+        grupoRaiz.add(canopy);
+
+        const colGeom = new THREE.CylinderGeometry(0.12, 0.12, 1.6);
+        [[-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5]].forEach(
+          ([cx, cz]) => {
+            const col = new THREE.Mesh(colGeom, matModerno);
+            col.position.set(cx, 7.3, cz);
+            col.castShadow = true;
+            grupoRaiz.add(col);
+          },
+        );
+
+        // Vegetación desértica (Algarrobos)
+        const posicionesArboles = [
+          [-11, -8], [-10, 11], [11, -7], [10, 9], [7, 12], [-6, 13], [12, 2], [-12, -2],
+        ];
+        const copaGeom = new THREE.DodecahedronGeometry(1.0);
+        const troncoGeom = new THREE.CylinderGeometry(0.2, 0.25, 1.2);
+
+        posicionesArboles.forEach(([vx, vz], idx) => {
+          const escala = 0.8 + (idx % 3) * 0.35;
+          const tronco = new THREE.Mesh(troncoGeom, matMadera);
+          tronco.position.set(vx, 0.6, vz);
+          tronco.castShadow = true;
+          grupoRaiz.add(tronco);
+
+          const copa = new THREE.Mesh(copaGeom, matVegetacion);
+          copa.position.set(vx, 1.5 * escala + 0.4, vz);
+          copa.scale.set(escala, escala, escala);
+          copa.castShadow = true;
+          grupoRaiz.add(copa);
+        });
+      }
+
+      // Estela o Placa 3D con la imagen asignada del administrador (si fue cargada)
+      if (imagenAsignadaUrl) {
+        const loaderTex = new THREE.TextureLoader();
+        loaderTex.setCrossOrigin("anonymous");
+        loaderTex.load(
+          imagenAsignadaUrl,
+          (textura) => {
+            if (cancelado) return;
+            textura.colorSpace = THREE.SRGBColorSpace;
+            const matMarco = new THREE.MeshStandardMaterial({
+              color: 0x174238,
+              roughness: 0.4,
+              transparent: true,
+            });
+            const matImagen = new THREE.MeshBasicMaterial({
+              map: textura,
+              transparent: true,
+            });
+            materialesDinamicosRef.current.push(matMarco, matImagen);
+
+            const grupoPlaca = new THREE.Group();
+            const poste = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.18, 0.24, 2.2),
+              matMarco,
+            );
+            poste.position.y = 1.1;
+            poste.castShadow = true;
+            grupoPlaca.add(poste);
+
+            const marco = new THREE.Mesh(
+              new THREE.BoxGeometry(5.6, 4.0, 0.25),
+              matMarco,
+            );
+            marco.position.y = 3.8;
+            marco.castShadow = true;
+            grupoPlaca.add(marco);
+
+            const lienzoImg = new THREE.Mesh(
+              new THREE.PlaneGeometry(5.1, 3.5),
+              matImagen,
+            );
+            lienzoImg.position.set(0, 3.8, 0.14);
+            grupoPlaca.add(lienzoImg);
+
+            grupoPlaca.position.set(9.2, 0, 9.2);
+            grupoPlaca.rotation.y = Math.PI / 5;
+            grupoRaiz.add(grupoPlaca);
+          },
+          undefined,
+          () => {
+            // Si falla la carga de textura externa, no bloqueamos el render 3D
+          },
+        );
+      }
 
       // Plano del QR con textura de alta definición y zona silenciosa
       const resolucion = 600;
@@ -638,7 +880,8 @@ export function VisorQr3D({
               const semilla = Math.sin(r * 12.9898 + c * 78.233) * 43758.5453;
               const rand = semilla - Math.floor(semilla);
               ctx.fillStyle =
-                rand > 0.94 ? "#b88328" : rand > 0.88 ? "#24583c" : "#7c341d";
+                colorPrimario ||
+                (rand > 0.94 ? "#b88328" : rand > 0.88 ? "#24583c" : "#7c341d");
             }
 
             ctx.beginPath();
@@ -881,7 +1124,7 @@ export function VisorQr3D({
         contenedor.removeChild(renderizador.domElement);
       }
     };
-  }, [urlVisita, estiloComposicion, modeloGlbUrl]);
+  }, [urlVisita, estiloComposicion, modeloGlbUrl, imagenAsignadaUrl, colorPrimario]);
 
   // Manejo de interacción táctil / arrastre del ratón
   function manejarPointerDown(e: React.PointerEvent) {
@@ -930,37 +1173,31 @@ export function VisorQr3D({
 
   return (
     <div className="relative flex flex-col items-center justify-center w-full max-w-[420px] mx-auto select-none px-2 sm:px-0">
-      {/* Selector interactivo de estilo de composición */}
+      {/* Selector interactivo de los modelos 3D cargados */}
       {permitirSelectorEstilo && (
-        <div className="flex flex-wrap items-center justify-center gap-1.5 mb-2.5 rounded-2xl bg-stone-100/90 p-1 border border-stone-200/80 shadow-2xs w-full max-w-sm">
-          <button
-            type="button"
-            onClick={() => {
-              setEstiloComposicion("bloques");
-              irAPerspectiva();
-            }}
-            className={`flex-1 min-w-[85px] flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
-              estiloComposicion === "bloques"
-                ? "bg-[#174238] text-white shadow-xs"
-                : "text-stone-600 hover:text-stone-900"
-            }`}
-          >
-            <span>🧱 Vóxeles</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEstiloComposicion("esculpido");
-              irAPerspectiva();
-            }}
-            className={`flex-1 min-w-[85px] flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
-              estiloComposicion === "esculpido"
-                ? "bg-[#174238] text-white shadow-xs"
-                : "text-stone-600 hover:text-stone-900"
-            }`}
-          >
-            <span>🏛️ Esculpido</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-center gap-1 mb-2.5 rounded-2xl bg-stone-100/90 p-1 border border-stone-200/80 shadow-2xs w-full max-w-md">
+          {[
+            { id: "tucume", label: "🏯 Túcume" },
+            { id: "sipan", label: "🏛️ Sipán" },
+            { id: "pomac", label: "🌳 Pómac" },
+            { id: "bloques", label: "🧱 Vóxeles" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setEstiloComposicion(item.id as EstiloComposicion);
+                irAPerspectiva();
+              }}
+              className={`flex-1 min-w-[70px] flex items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                estiloComposicion === item.id
+                  ? "bg-[#174238] text-white shadow-xs"
+                  : "text-stone-600 hover:text-stone-900"
+              }`}
+            >
+              <span>{item.label}</span>
+            </button>
+          ))}
           {modeloGlbUrl && (
             <button
               type="button"
@@ -968,13 +1205,13 @@ export function VisorQr3D({
                 setEstiloComposicion("modelo_personalizado");
                 irAPerspectiva();
               }}
-              className={`flex-1 min-w-[85px] flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
+              className={`flex-1 min-w-[75px] flex items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
                 estiloComposicion === "modelo_personalizado"
                   ? "bg-[#174238] text-white shadow-xs"
                   : "text-stone-600 hover:text-stone-900"
               }`}
             >
-              <span>🏺 Modelo 3D</span>
+              <span>🏺 .GLB</span>
             </button>
           )}
         </div>
@@ -1069,8 +1306,12 @@ export function VisorQr3D({
         <span className="font-medium text-stone-700">
           {estiloComposicion === "bloques"
             ? "🧱 Composición Vóxel / Píxeles"
-            : estiloComposicion === "esculpido"
-            ? "🏛️ Pirámide Esculpida"
+            : estiloComposicion === "sipan"
+            ? "🏛️ Modelo 3D: Museo Tumbas Reales de Sipán"
+            : estiloComposicion === "pomac"
+            ? "🌳 Modelo 3D: Santuario Bosque de Pómac"
+            : estiloComposicion === "tucume"
+            ? "🏯 Modelo 3D: Pirámides de Túcume"
             : "🏺 Modelo 3D Personalizado"}
         </span>
         {onAlternarModoPlano && (

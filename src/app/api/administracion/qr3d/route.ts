@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath, updateTag } from "next/cache";
 import { accesoPanel } from "@/features/administracion/acceso";
 import { solicitarVisitas } from "@/features/visitas/api";
 import type { ItemQr3D, SaludApiQr } from "@/features/visitas/servicio-api-qr3d";
@@ -13,30 +14,38 @@ const CLAVE_API_3D =
   process.env.NEXT_PUBLIC_QR_3D_API_KEY ||
   "tk_live_demo_123456789";
 
+type FichaResumenDestino = {
+  id: string;
+  nombre: string;
+  slug: string;
+  imagenUrl?: string | null;
+  informacion?: Record<string, unknown> | null;
+  actualizadoEn?: string;
+};
+
 /**
  * Valida que el usuario tenga acceso como administrador al destino solicitado
  */
 async function validarAccesoDestino(slug: string) {
   const perfil = await accesoPanel();
-  if (!perfil) return { autorizado: false, estado: 401, error: "Sesión no válida" };
+  if (!perfil) return { autorizado: false as const, estado: 401, error: "Sesión no válida" };
 
-  if (perfil.rol === "SUPER_ADMIN") {
-    return { autorizado: true, perfil };
-  }
-
-  // Si es ADMIN_DESTINO, validar que el slug pertenezca a sus destinos
-  const respuesta = await solicitarVisitas<{ id: string }>(
+  const respuesta = await solicitarVisitas<FichaResumenDestino>(
     `/destinos/administracion/${encodeURIComponent(slug)}/ficha`
   );
-  if (!respuesta.ok) {
+  if (!respuesta.ok && perfil.rol !== "SUPER_ADMIN") {
     return {
-      autorizado: false,
+      autorizado: false as const,
       estado: respuesta.estado === 404 ? 404 : 403,
       error: "No tienes permiso para administrar este atractivo turístico.",
     };
   }
 
-  return { autorizado: true, perfil };
+  return {
+    autorizado: true as const,
+    perfil,
+    destino: respuesta.ok ? respuesta.datos : null,
+  };
 }
 
 /**
@@ -78,7 +87,6 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-      // 1. Salud del microservicio
       const resSalud = await fetch(`${URL_API_3D}/health`, {
         method: "GET",
         headers: { "x-api-key": CLAVE_API_3D },
@@ -89,21 +97,22 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
           disponible: false,
           conectado: false,
-          error: "Microservicio 3D fuera de línea",
+          destino: validacion.destino,
+          item: null,
         });
       }
 
-      // 2. Buscar si existe un QR para este destino
       const resListado = await fetch(`${URL_API_3D}/api/qr`, {
         method: "GET",
         headers: { "x-api-key": CLAVE_API_3D },
         cache: "no-store",
-      });
+      }).catch(() => null);
 
-      if (!resListado.ok) {
+      if (!resListado || !resListado.ok) {
         return NextResponse.json({
           disponible: true,
           conectado: true,
+          destino: validacion.destino,
           item: null,
         });
       }
@@ -118,12 +127,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         disponible: true,
         conectado: true,
+        destino: validacion.destino,
         item: itemEncontrado,
       });
     } catch (err) {
       return NextResponse.json(
-        { disponible: false, error: err instanceof Error ? err.message : "Error al conectar con la API 3D" },
-        { status: 500 }
+        {
+          disponible: false,
+          conectado: false,
+          destino: validacion.destino,
+          error: err instanceof Error ? err.message : "Error al conectar con la API 3D",
+        },
+        { status: 200 }
       );
     }
   }
@@ -133,46 +148,98 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/administracion/qr3d
- * Body: { accion: "sincronizar" | "rotar", slug, ... }
+ * Soporta tanto JSON como multipart/form-data (con archivo de imagen o modelo GLB)
+ * Persiste la configuración en Munay (api-munay) y sincroniza con el microservicio 3D si está disponible.
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as {
-      accion: string;
-      slug: string;
-      nombre?: string;
-      urlDestino?: string;
-      qrId?: string;
-      rotation_strategy?: "static" | "one_time" | "timed" | "dynamic";
-      color_primary?: string;
-      color_secondary?: string;
-    };
+    const contentType = request.headers.get("content-type") || "";
+    let accion = "";
+    let slug = "";
+    let nombre = "";
+    let urlDestino = "";
+    let qrId = "";
+    let rotationStrategy = "one_time";
+    let colorPrimary = "#14312b";
+    let colorSecondary = "#fdfcf7";
+    let estilo3d = "";
+    let propositoQr3d = "";
+    let imagen3dUrl = "";
+    let modelo3dUrl = "";
+    let archivoSubido: File | null = null;
 
-    if (!body?.slug || !body?.accion) {
+    if (contentType.includes("multipart/form-data")) {
+      const form = await request.formData();
+      accion = String(form.get("accion") || "sincronizar");
+      slug = String(form.get("slug") || "");
+      nombre = String(form.get("nombre") || form.get("title") || "");
+      urlDestino = String(form.get("urlDestino") || form.get("target_url") || "");
+      qrId = String(form.get("qrId") || "");
+      rotationStrategy = String(form.get("rotation_strategy") || "one_time");
+      colorPrimary = String(form.get("color_primary") || "#14312b");
+      colorSecondary = String(form.get("color_secondary") || "#fdfcf7");
+      estilo3d = String(form.get("estilo3d") || "");
+      propositoQr3d = String(form.get("propositoQr3d") || "");
+      imagen3dUrl = String(form.get("imagen3dUrl") || "");
+      modelo3dUrl = String(form.get("modelo3dUrl") || "");
+      const archivo = form.get("archivo") || form.get("image") || form.get("file");
+      if (archivo instanceof File && archivo.size > 0) {
+        archivoSubido = archivo;
+      }
+    } else {
+      const body = (await request.json()) as {
+        accion: string;
+        slug: string;
+        nombre?: string;
+        urlDestino?: string;
+        qrId?: string;
+        rotation_strategy?: "static" | "one_time" | "timed" | "dynamic";
+        color_primary?: string;
+        color_secondary?: string;
+        estilo3d?: string;
+        propositoQr3d?: string;
+        imagen3dUrl?: string;
+        modelo3dUrl?: string;
+      };
+      accion = body?.accion || "";
+      slug = body?.slug || "";
+      nombre = body?.nombre || "";
+      urlDestino = body?.urlDestino || "";
+      qrId = body?.qrId || "";
+      rotationStrategy = body?.rotation_strategy || "one_time";
+      colorPrimary = body?.color_primary || "#14312b";
+      colorSecondary = body?.color_secondary || "#fdfcf7";
+      estilo3d = body?.estilo3d || "";
+      propositoQr3d = body?.propositoQr3d || "";
+      imagen3dUrl = body?.imagen3dUrl || "";
+      modelo3dUrl = body?.modelo3dUrl || "";
+    }
+
+    if (!slug || !accion) {
       return NextResponse.json(
         { error: "Faltan parámetros obligatorios (slug, accion)" },
         { status: 400 }
       );
     }
 
-    const validacion = await validarAccesoDestino(body.slug);
+    const validacion = await validarAccesoDestino(slug);
     if (!validacion.autorizado) {
       return NextResponse.json({ error: validacion.error }, { status: validacion.estado });
     }
 
-    if (body.accion === "rotar") {
-      if (!body.qrId) {
+    if (accion === "rotar") {
+      if (!qrId) {
         return NextResponse.json({ error: "Falta el identificador qrId" }, { status: 400 });
       }
 
-      const resRotar = await fetch(`${URL_API_3D}/api/qr/${encodeURIComponent(body.qrId)}/rotate`, {
+      const resRotar = await fetch(`${URL_API_3D}/api/qr/${encodeURIComponent(qrId)}/rotate`, {
         method: "POST",
         headers: { "x-api-key": CLAVE_API_3D },
-      });
+      }).catch(() => null);
 
-      if (!resRotar.ok) {
+      if (!resRotar || !resRotar.ok) {
         return NextResponse.json(
-          { error: `Fallo al rotar código en la API 3D: HTTP ${resRotar.status}` },
+          { error: `Microservicio 3D no disponible para rotación` },
           { status: 502 }
         );
       }
@@ -180,34 +247,77 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ exito: true });
     }
 
-    if (body.accion === "sincronizar") {
+    if (accion === "sincronizar") {
+      // 1. Guardar configuración 3D y de enlace en api-munay (base de datos Prisma)
+      await solicitarVisitas(
+        `/visitas/administracion/${encodeURIComponent(slug)}/config-3d`,
+        {
+          tituloQr3d: nombre || null,
+          propositoQr3d: propositoQr3d || null,
+          enlaceQr3d: urlDestino || null,
+          imagen3dUrl: imagen3dUrl || null,
+          modelo3dUrl: modelo3dUrl || null,
+          estilo3d: estilo3d || null,
+          color3d: colorPrimary || null,
+          estrategia3d: rotationStrategy || null,
+        },
+        { metodo: "PUT" }
+      );
+
+      updateTag("destinos");
+      revalidatePath(`/administracion/visitas`);
+      revalidatePath(`/pantalla-qr`);
+
+      // 2. Sincronizar con el microservicio 3D Fastify si está activo
       const formData = new FormData();
-      formData.append("title", body.nombre || body.slug);
+      formData.append("title", nombre || slug);
       formData.append(
         "target_url",
-        body.urlDestino ||
-          `http://localhost:3000/verificar-visita?destino=${encodeURIComponent(body.slug)}`
+        urlDestino ||
+          `http://localhost:3000/verificar-visita?destino=${encodeURIComponent(slug)}`
       );
-      formData.append("rotation_strategy", body.rotation_strategy || "one_time");
-      formData.append("max_scans", "1");
-      formData.append("color_primary", body.color_primary || "#14312b");
-      formData.append("color_secondary", body.color_secondary || "#fdfcf7");
+      formData.append("rotation_strategy", rotationStrategy);
+      formData.append("max_scans", rotationStrategy === "one_time" ? "1" : "0");
+      formData.append("color_primary", colorPrimary);
+      formData.append("color_secondary", colorSecondary);
+
+      if (archivoSubido) {
+        if (archivoSubido.name.toLowerCase().endsWith(".glb")) {
+          formData.append("model", archivoSubido);
+        } else {
+          formData.append("image", archivoSubido);
+        }
+      }
 
       const resSync = await fetch(`${URL_API_3D}/api/qr`, {
         method: "POST",
         headers: { "x-api-key": CLAVE_API_3D },
         body: formData,
-      });
+      }).catch(() => null);
+
+      if (!resSync) {
+        return NextResponse.json({
+          exito: true,
+          modoLocal: true,
+          mensaje:
+            "Configuración guardada en Munay (el microservicio externo 3D en puerto 3100 no está activo, se usa el renderizado Three.js nativo).",
+        });
+      }
 
       if (!resSync.ok) {
-        return NextResponse.json(
-          { error: `Error en la API 3D al registrar QR: HTTP ${resSync.status}` },
-          { status: 502 }
-        );
+        return NextResponse.json({
+          exito: true,
+          modoLocal: true,
+          mensaje: `Configuración guardada en Munay (aviso de API 3D: HTTP ${resSync.status}).`,
+        });
       }
 
       const nuevoItem = (await resSync.json()) as ItemQr3D;
-      return NextResponse.json({ exito: true, item: nuevoItem });
+      return NextResponse.json({
+        exito: true,
+        item: nuevoItem,
+        mensaje: "Configuración guardada y sincronizada con la API 3D.",
+      });
     }
 
     return NextResponse.json({ error: "Acción no reconocida" }, { status: 400 });

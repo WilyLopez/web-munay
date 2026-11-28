@@ -15,8 +15,17 @@ import {
   type PantallaVisitas,
   type Visita,
 } from "./tipos";
-import { VisorQr3D } from "./visor-qr-3d";
+import {
+  VisorQr3D,
+  inferirModeloDestino,
+  type EstiloComposicion,
+} from "./visor-qr-3d";
 import { LectorQrAdmin } from "./lector-qr-admin";
+import {
+  PanelConfigQr3D,
+  type ConfiguracionQr3DLocal,
+  type PropositoQr,
+} from "./panel-config-qr3d";
 import {
   asegurarQr3DParaDestino,
   construirUrlVistaPublica3D,
@@ -169,9 +178,15 @@ type EstadoPantalla = { datos: PantallaVisitas; venceLocal: number };
 export function PantallaQr({
   slug,
   nombreDestino,
+  destinoId,
+  imagenUrl,
+  informacion,
 }: {
   slug: string;
   nombreDestino?: string;
+  destinoId?: string;
+  imagenUrl?: string | null;
+  informacion?: Record<string, unknown> | null;
 }) {
   const solicitud = useRef(false);
   const consultaPendiente = useRef(false);
@@ -189,11 +204,60 @@ export function PantallaQr({
   const [sincronizando, cambiarSincronizando] = useState(false);
 
   // Estados visuales e integraciones
-  const [modoVisual, setModoVisual] = useState<"2d" | "3d">("2d");
+  const [modoVisual, setModoVisual] = useState<"2d" | "3d">("3d");
   const [mostrarLectorCamara, setMostrarLectorCamara] = useState(false);
   const [itemQr3d, setItemQr3d] = useState<ItemQr3D | null>(null);
   const [salud3d, setSalud3d] = useState<boolean | null>(null);
   const [rotando3d, setRotando3d] = useState(false);
+
+  const [config3d, setConfig3d] = useState<ConfiguracionQr3DLocal>(() => ({
+    tituloQr3d:
+      typeof informacion?.tituloQr3d === "string"
+        ? informacion.tituloQr3d
+        : nombreDestino || slug,
+    propositoQr3d:
+      (informacion?.propositoQr3d as PropositoQr) || "validacion_visita",
+    enlaceQr3d:
+      typeof informacion?.enlaceQr3d === "string" ? informacion.enlaceQr3d : "",
+    imagen3dUrl:
+      typeof informacion?.imagen3dUrl === "string"
+        ? informacion.imagen3dUrl
+        : "",
+    modelo3dUrl:
+      typeof informacion?.modelo3dUrl === "string"
+        ? informacion.modelo3dUrl
+        : "",
+    estilo3d:
+      (informacion?.estilo3d as EstiloComposicion) ||
+      inferirModeloDestino(slug || nombreDestino),
+    color3d:
+      typeof informacion?.color3d === "string"
+        ? informacion.color3d
+        : "#14312b",
+    estrategia3d:
+      (informacion?.estrategia3d as "one_time" | "timed" | "static") ||
+      "one_time",
+  }));
+
+  useEffect(() => {
+    try {
+      const guardado = localStorage.getItem(`munay_config_qr3d_${slug}`);
+      if (guardado) {
+        const parsed = JSON.parse(guardado) as Partial<ConfiguracionQr3DLocal>;
+        setConfig3d((prev) => ({
+          ...prev,
+          ...parsed,
+          tituloQr3d:
+            (typeof informacion?.tituloQr3d === "string" &&
+              informacion.tituloQr3d) ||
+            parsed.tituloQr3d ||
+            prev.tituloQr3d,
+        }));
+      }
+    } catch {
+      // ignore
+    }
+  }, [slug, informacion]);
 
   const sincronizar = useCallback(
     async function consultar(codigoId?: string) {
@@ -416,6 +480,7 @@ export function PantallaQr({
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
+      <div className="space-y-5 min-w-0">
       <section className="space-y-5 rounded-3xl border border-stone-200 bg-white p-5 sm:p-7 shadow-sm">
         {/* Cabecera con estado y switch de vista */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
@@ -551,8 +616,12 @@ export function PantallaQr({
                 <div className="relative overflow-hidden rounded-2xl border border-teal-950/20 bg-[#070a11]">
                   <VisorQr3D
                     urlVisita={urlVisitaCanonica}
-                    nombreDestino={pantalla.datos.destino.nombre}
-                    modeloGlbUrl={itemQr3d?.model_filename || null}
+                    nombreDestino={config3d.tituloQr3d || pantalla.datos.destino.nombre}
+                    slugDestino={slug}
+                    modeloGlbUrl={config3d.modelo3dUrl || itemQr3d?.model_filename || null}
+                    imagenAsignadaUrl={config3d.imagen3dUrl || imagenUrl || null}
+                    colorPrimario={config3d.color3d}
+                    estiloInicial={config3d.estilo3d}
                     onAlternarModoPlano={() => setModoVisual("2d")}
                   />
                 </div>
@@ -717,6 +786,27 @@ export function PantallaQr({
             </button>
           ))}
       </section>
+
+      <PanelConfigQr3D
+        slug={slug}
+        destinoId={destinoId || pantalla?.datos.destino.id || ""}
+        nombrePorDefecto={nombreDestino || pantalla?.datos.destino.nombre || slug}
+        imagenPorDefecto={imagenUrl}
+        config={config3d}
+        onChangeConfig={(nueva) => {
+          setConfig3d(nueva);
+          if (nueva.estilo3d !== config3d.estilo3d) {
+            setModoVisual("3d");
+          }
+        }}
+        onSincronizado={(item) => {
+          if (item) {
+            setItemQr3d(item);
+            setSalud3d(true);
+          }
+        }}
+      />
+      </div>
 
       {/* Sección lateral de actividad y estadísticas */}
       <section className="space-y-5 rounded-3xl border border-stone-200 bg-white p-5 sm:p-7 shadow-sm">
