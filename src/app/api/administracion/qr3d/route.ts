@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { accesoPanel } from "@/features/administracion/acceso";
 import { solicitarVisitas } from "@/features/visitas/api";
 import type { ItemQr3D, SaludApiQr } from "@/features/visitas/servicio-api-qr3d";
@@ -300,7 +300,7 @@ export async function POST(request: NextRequest) {
         { metodo: "PUT" }
       );
 
-      updateTag("destinos");
+      revalidatePath("/destinos");
       revalidatePath(`/administracion/visitas`);
       revalidatePath(`/pantalla-qr`);
 
