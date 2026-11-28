@@ -7,6 +7,7 @@ import { estadosFicha } from "@/features/destinos/informacion";
 import { FormularioFicha, type FichaOperativa } from "./formulario-ficha";
 import { VisibilidadAtractivo } from "./visibilidad-atractivo";
 import { ResumenFicha } from "./resumen-ficha";
+import { PestanaExperiencia3D } from "./pestana-experiencia-3d";
 
 const boton =
   "inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2";
@@ -21,9 +22,9 @@ export function PanelFichaAtractivo({
   slug: string;
   editorId?: string;
 }) {
-  const [modo, cambiarModo] = useState<"lectura" | "edicion" | "previa">(
-    "lectura",
-  );
+  const [modo, cambiarModo] = useState<
+    "lectura" | "edicion" | "previa" | "experiencia-3d"
+  >("lectura");
   const [mensaje, cambiarMensaje] = useState("");
   const puedeEditar =
     ficha.estadoEditorial === "borrador" ||
@@ -45,6 +46,26 @@ export function PanelFichaAtractivo({
         </div>
         {modo !== "edicion" && (
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={
+                modo === "experiencia-3d"
+                  ? `${boton} bg-[#174238] text-white`
+                  : secundario
+              }
+              onClick={() => {
+                cambiarMensaje("");
+                cambiarModo(
+                  modo === "experiencia-3d" ? "lectura" : "experiencia-3d"
+                );
+              }}
+            >
+              <span>
+                {modo === "experiencia-3d"
+                  ? "Volver a la ficha"
+                  : "🏛️ Experiencia 3D"}
+              </span>
+            </button>
             {ficha.estadoEditorial === "publicada" && (
               <Link
                 href={enlaceFicha(slug)}
@@ -144,7 +165,17 @@ export function PanelFichaAtractivo({
           {mensaje}
         </p>
       )}
-      {modo === "edicion" ? (
+      {modo === "experiencia-3d" ? (
+        <PestanaExperiencia3D
+          slug={slug}
+          nombre={ficha.nombre}
+          destinoId={ficha.id}
+          informacion={ficha.informacion as Record<string, unknown> | undefined}
+          onGuardado={(texto) => {
+            cambiarMensaje(texto);
+          }}
+        />
+      ) : modo === "edicion" ? (
         <FormularioFicha
           ficha={ficha}
           slug={slug}

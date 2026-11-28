@@ -2,16 +2,20 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import QRCode from "qrcode";
 
 type PropsVisorQr3D = {
   urlVisita: string;
   nombreDestino: string;
   onAlternarModoPlano?: () => void;
+  modeloGlbUrl?: string | null;
+  estiloInicial?: EstiloComposicion;
+  permitirSelectorEstilo?: boolean;
 };
 
 type EstadoCamara = "perspectiva" | "transicion" | "aerea";
-type EstiloComposicion = "bloques" | "esculpido";
+type EstiloComposicion = "bloques" | "esculpido" | "modelo_personalizado";
 
 type DatosModuloBloque = {
   // Coordenadas exactas en la vista aérea (QR plano escaneable)
@@ -47,6 +51,9 @@ export function VisorQr3D({
   urlVisita,
   nombreDestino,
   onAlternarModoPlano,
+  modeloGlbUrl,
+  estiloInicial,
+  permitirSelectorEstilo = true,
 }: PropsVisorQr3D) {
   const contenedorRef = useRef<HTMLDivElement>(null);
   const animacionRef = useRef<number | null>(null);
@@ -54,7 +61,9 @@ export function VisorQr3D({
   // Estados visuales e interactivos
   const [vistaActual, setVistaActual] = useState<EstadoCamara>("perspectiva");
   const [estiloComposicion, setEstiloComposicion] =
-    useState<EstiloComposicion>("bloques");
+    useState<EstiloComposicion>(
+      estiloInicial ?? (modeloGlbUrl ? "modelo_personalizado" : "bloques")
+    );
   const [segundosRetorno, setSegundosRetorno] = useState(12);
   const [autoRetornoActivo, setAutoRetornoActivo] = useState(true);
   const [cargando, setCargando] = useState(true);
@@ -391,9 +400,119 @@ export function VisorQr3D({
       grupoRaiz.add(baseEscalonada);
 
       setCargando(false);
+    } else if (estiloComposicion === "modelo_personalizado" && modeloGlbUrl) {
+      // =========================================================================
+      // 2. MODELO 3D OFICIAL (.GLB) CON PRESERVACIÓN DEL QR PARA ESCANEO
+      // =========================================================================
+      materialesDinamicosRef.current = [];
+      const loader = new GLTFLoader();
+      loader.load(
+        modeloGlbUrl,
+        (gltf) => {
+          if (cancelado) return;
+          const box = new THREE.Box3().setFromObject(gltf.scene);
+          const sizeObj = new THREE.Vector3();
+          box.getSize(sizeObj);
+          const maxDim = Math.max(sizeObj.x, sizeObj.y, sizeObj.z) || 1;
+          const scale = 22 / maxDim;
+          gltf.scene.scale.set(scale, scale, scale);
+          const center = new THREE.Vector3();
+          box.getCenter(center);
+          gltf.scene.position.set(
+            -center.x * scale,
+            (box.min.y < 0 ? -box.min.y * scale : 0) + 0.2,
+            -center.z * scale,
+          );
+
+          gltf.scene.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const mesh = child as THREE.Mesh;
+              mesh.castShadow = true;
+              mesh.receiveShadow = true;
+              if (mesh.material) {
+                const mats = Array.isArray(mesh.material)
+                  ? mesh.material
+                  : [mesh.material];
+                mats.forEach((m) => {
+                  m.transparent = true;
+                  materialesDinamicosRef.current.push(m);
+                });
+              }
+            }
+          });
+          grupoRaiz.add(gltf.scene);
+          setCargando(false);
+        },
+        undefined,
+        () => {
+          if (!cancelado) {
+            setEstiloComposicion("bloques");
+            setCargando(false);
+          }
+        },
+      );
+
+      // Crear plano del QR escaneable cenital
+      const resolucion = 600;
+      const canvasTextura = document.createElement("canvas");
+      canvasTextura.width = resolucion;
+      canvasTextura.height = resolucion;
+      const ctx = canvasTextura.getContext("2d");
+      if (ctx) {
+        const margen = 34;
+        const tamanoUtil = resolucion - margen * 2;
+        const tamanoModulo = tamanoUtil / size;
+        ctx.fillStyle = "#f6efe4";
+        ctx.fillRect(0, 0, resolucion, resolucion);
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (!qr.modules.get(r, c)) continue;
+            ctx.fillStyle = "#14312b";
+            ctx.beginPath();
+            ctx.roundRect(
+              margen + c * tamanoModulo,
+              margen + r * tamanoModulo,
+              tamanoModulo + 0.3,
+              tamanoModulo + 0.3,
+              tamanoModulo * 0.15,
+            );
+            ctx.fill();
+          }
+        }
+      }
+
+      const texturaQr = new THREE.CanvasTexture(canvasTextura);
+      texturaQr.minFilter = THREE.LinearFilter;
+      texturaQr.magFilter = THREE.LinearFilter;
+      const planoGeom = new THREE.PlaneGeometry(28, 28);
+      const planoMat = new THREE.MeshBasicMaterial({
+        map: texturaQr,
+        transparent: true,
+        opacity: 0,
+      });
+      const mallaQr = new THREE.Mesh(planoGeom, planoMat);
+      mallaQr.rotation.x = -Math.PI / 2;
+      mallaQr.position.y = 0.05;
+      mallaQr.visible = false;
+      escena.add(mallaQr);
+      mallaQrRef.current = mallaQr;
+
+      const tamanoPlataforma = size + margenQuietZone;
+      const baseEscalonadaGeom = new THREE.BoxGeometry(
+        tamanoPlataforma,
+        0.4,
+        tamanoPlataforma,
+      );
+      const baseEscalonada = new THREE.Mesh(
+        baseEscalonadaGeom,
+        matPlataformaArena,
+      );
+      baseEscalonada.position.y = -0.2;
+      baseEscalonada.receiveShadow = true;
+      grupoRaiz.add(baseEscalonada);
     } else {
       // =========================================================================
-      // 2. OPCIÓN ESCULPIDA: PIRÁMIDE MONUMENTAL CONTINUA CON RELIEVE Y RAMPA
+      // 3. OPCIÓN ESCULPIDA: PIRÁMIDE MONUMENTAL CONTINUA CON RELIEVE Y RAMPA
       // =========================================================================
       materialesDinamicosRef.current = [
         matAdobe,
@@ -762,7 +881,7 @@ export function VisorQr3D({
         contenedor.removeChild(renderizador.domElement);
       }
     };
-  }, [urlVisita, estiloComposicion]);
+  }, [urlVisita, estiloComposicion, modeloGlbUrl]);
 
   // Manejo de interacción táctil / arrastre del ratón
   function manejarPointerDown(e: React.PointerEvent) {
@@ -812,36 +931,54 @@ export function VisorQr3D({
   return (
     <div className="relative flex flex-col items-center justify-center w-full max-w-[420px] mx-auto select-none px-2 sm:px-0">
       {/* Selector interactivo de estilo de composición */}
-      <div className="flex items-center justify-center gap-1.5 mb-2.5 rounded-2xl bg-stone-100/90 p-1 border border-stone-200/80 shadow-2xs w-full max-w-xs">
-        <button
-          type="button"
-          onClick={() => {
-            setEstiloComposicion("bloques");
-            irAPerspectiva();
-          }}
-          className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
-            estiloComposicion === "bloques"
-              ? "bg-[#174238] text-white shadow-xs"
-              : "text-stone-600 hover:text-stone-900"
-          }`}
-        >
-          <span>🧱 Estilo Bloques / Píxeles</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setEstiloComposicion("esculpido");
-            irAPerspectiva();
-          }}
-          className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
-            estiloComposicion === "esculpido"
-              ? "bg-[#174238] text-white shadow-xs"
-              : "text-stone-600 hover:text-stone-900"
-          }`}
-        >
-          <span>🏛️ Estilo Esculpido</span>
-        </button>
-      </div>
+      {permitirSelectorEstilo && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 mb-2.5 rounded-2xl bg-stone-100/90 p-1 border border-stone-200/80 shadow-2xs w-full max-w-sm">
+          <button
+            type="button"
+            onClick={() => {
+              setEstiloComposicion("bloques");
+              irAPerspectiva();
+            }}
+            className={`flex-1 min-w-[85px] flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
+              estiloComposicion === "bloques"
+                ? "bg-[#174238] text-white shadow-xs"
+                : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            <span>🧱 Vóxeles</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEstiloComposicion("esculpido");
+              irAPerspectiva();
+            }}
+            className={`flex-1 min-w-[85px] flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
+              estiloComposicion === "esculpido"
+                ? "bg-[#174238] text-white shadow-xs"
+                : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            <span>🏛️ Esculpido</span>
+          </button>
+          {modeloGlbUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                setEstiloComposicion("modelo_personalizado");
+                irAPerspectiva();
+              }}
+              className={`flex-1 min-w-[85px] flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                estiloComposicion === "modelo_personalizado"
+                  ? "bg-[#174238] text-white shadow-xs"
+                  : "text-stone-600 hover:text-stone-900"
+              }`}
+            >
+              <span>🏺 Modelo 3D</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Contenedor del Lienzo WebGL 3D (Completamente responsive y táctil) */}
       <div
@@ -932,7 +1069,9 @@ export function VisorQr3D({
         <span className="font-medium text-stone-700">
           {estiloComposicion === "bloques"
             ? "🧱 Composición Vóxel / Píxeles"
-            : "🏛️ Pirámide Esculpida"}
+            : estiloComposicion === "esculpido"
+            ? "🏛️ Pirámide Esculpida"
+            : "🏺 Modelo 3D Personalizado"}
         </span>
         {onAlternarModoPlano && (
           <button

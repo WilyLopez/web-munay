@@ -552,6 +552,7 @@ export function PantallaQr({
                   <VisorQr3D
                     urlVisita={urlVisitaCanonica}
                     nombreDestino={pantalla.datos.destino.nombre}
+                    modeloGlbUrl={itemQr3d?.model_filename || null}
                     onAlternarModoPlano={() => setModoVisual("2d")}
                   />
                 </div>
