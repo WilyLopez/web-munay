@@ -100,12 +100,23 @@ const CLAVE_STORAGE_FONDO = "munay_pantalla_qr_fondo_v2";
 export function PantallaTransmision({
   destinos,
   destinoInicial,
+  datosIniciales,
 }: {
   destinos: DestinoVisita[];
   destinoInicial: string;
+  datosIniciales?: DatosPantalla;
 }) {
   const [slugActual, setSlugActual] = useState(destinoInicial);
-  const [pantalla, setPantalla] = useState<EstadoPantalla>();
+  const [pantalla, setPantalla] = useState<EstadoPantalla | undefined>(() => {
+    if (!datosIniciales) return undefined;
+    return {
+      datos: datosIniciales,
+      venceLocal:
+        Date.now() +
+        Date.parse(datosIniciales.codigo.venceEn) -
+        Date.parse(datosIniciales.horaServidor),
+    };
+  });
   const [ahora, setAhora] = useState(0);
   const [error, setError] = useState("");
   const [sincronizando, setSincronizando] = useState(false);
@@ -115,7 +126,7 @@ export function PantallaTransmision({
   const [origen, setOrigen] = useState("");
   const [animandoCambio, setAnimandoCambio] = useState(false);
   const [notificacionEscaneo, setNotificacionEscaneo] = useState<string | null>(null);
-  const codigoIdPrevioRef = useRef<string | undefined>(undefined);
+  const codigoIdPrevioRef = useRef<string | undefined>(datosIniciales?.codigo.id);
   const temporizadorNotifRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -236,7 +247,9 @@ export function PantallaTransmision({
   const modeloGlb3d =
     (typeof infoDestino?.modelo3dUrl === "string" && infoDestino.modelo3dUrl) ||
     config3dLocal.modelo3dUrl ||
-    null;
+    (slugActual.toLowerCase().includes("sipan") || slugActual.toLowerCase().includes("tumbas")
+      ? "/modelos3d/museo_sipan.glb"
+      : null);
   const imagen3dMostrada =
     (typeof infoDestino?.imagen3dUrl === "string" && infoDestino.imagen3dUrl) ||
     config3dLocal.imagen3dUrl ||
@@ -481,7 +494,12 @@ export function PantallaTransmision({
     : 1;
   const vigente = codigo && restante > 0;
   const tieneFondoVisual = configFondo.modo !== "defecto";
-  const urlVisita = codigo && origen ? generarEnlaceQr(codigo.valor, origen) : "";
+  const originCalculado =
+    origen ||
+    (typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "http://localhost:3000");
+  const urlVisita = codigo ? generarEnlaceQr(codigo.valor, originCalculado) : "";
 
   return (
     <div className="relative min-h-dvh flex flex-col bg-[#f5f2e8] text-[#193b33] selection:bg-teal-200 overflow-x-hidden">
@@ -686,6 +704,33 @@ export function PantallaTransmision({
                 </p>
               </div>
             )}
+
+            {/* Selector de modo 3D vs 2D en la pantalla de transmisión */}
+            <div className="mb-3.5 inline-flex items-center rounded-2xl bg-stone-100/90 p-1 text-xs font-semibold shadow-inner border border-stone-200/80">
+              <button
+                type="button"
+                onClick={() => setModoVisualizacion("3d")}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 transition-all cursor-pointer ${
+                  modoVisualizacion === "3d"
+                    ? "bg-[#174238] text-white shadow-xs"
+                    : "text-stone-600 hover:text-stone-900"
+                }`}
+              >
+                <span>🏛️ Vista QR 3D</span>
+                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setModoVisualizacion("clasico")}
+                className={`rounded-xl px-3.5 py-1.5 transition-all cursor-pointer ${
+                  modoVisualizacion === "clasico"
+                    ? "bg-[#174238] text-white shadow-xs"
+                    : "text-stone-600 hover:text-stone-900"
+                }`}
+              >
+                📷 QR Clásico 2D
+              </button>
+            </div>
 
             {vigente ? (
               <>

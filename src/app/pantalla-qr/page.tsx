@@ -40,6 +40,7 @@ async function ContenidoPantalla({
     <PantallaTransmision
       destinos={destinos}
       destinoInicial={destinoInicial}
+      datosIniciales={respuesta.datos}
     />
   );
 }
