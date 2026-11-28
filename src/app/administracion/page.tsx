@@ -5,6 +5,8 @@ import {
   type ConsultaDashboard,
 } from "@/features/administracion/dashboard-encargado";
 
+export const instant = false;
+
 export default function PaginaAdministracion({
   searchParams,
 }: {

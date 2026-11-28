@@ -37,18 +37,22 @@ export function CreditoFoto({ imagenUrl }: { imagenUrl: string | null }) {
   const fotografia = imagenUrl ? fotografias[imagenUrl] : undefined;
   if (!fotografia) return null;
   return (
-    <p className="text-xs text-stone-600">
+    <p className="relative z-10 text-xs text-stone-600">
       Foto adaptada de{" "}
       <a
-        className="underline"
+        className="underline hover:text-stone-900"
         href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(fotografia.archivo)}`}
+        target="_blank"
+        rel="noopener noreferrer"
       >
         {fotografia.autor}
       </a>
       {" · "}
       <a
-        className="underline"
+        className="underline hover:text-stone-900"
         href={`https://creativecommons.org/licenses/by-sa/${fotografia.licencia}/`}
+        target="_blank"
+        rel="noopener noreferrer"
       >
         CC BY-SA {fotografia.licencia}
       </a>

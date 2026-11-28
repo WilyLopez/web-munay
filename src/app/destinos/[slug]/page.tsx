@@ -4,7 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { crearSupabaseServidor } from "@/features/autenticacion/supabase/servidor";
+import {
+  crearSupabaseServidor,
+  obtenerTokenServidor,
+} from "@/features/autenticacion/supabase/servidor";
 import { solicitarDestinos } from "@/features/destinos/api";
 import {
   categorias,
@@ -57,9 +60,7 @@ async function ContenidoFicha({ params, searchParams }: Props) {
   let respuesta: Response | undefined;
 
   try {
-    const supabase = await crearSupabaseServidor();
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
+    const token = await obtenerTokenServidor();
     respuesta = await solicitarDestinos(token, ruta);
     if (respuesta.status === 401 && token)
       respuesta = await solicitarDestinos(undefined, ruta);

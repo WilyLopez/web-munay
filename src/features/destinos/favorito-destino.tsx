@@ -21,7 +21,7 @@ export function FavoritoDestino({
     (_actual, nuevo: boolean) => nuevo,
   );
   const estilo = compacto
-    ? "absolute right-3 top-3 grid size-12 min-h-12 min-w-12 place-items-center rounded-full bg-white text-2xl text-teal-950 shadow-md transition-transform active:scale-95"
+    ? "absolute right-3 top-3 z-10 grid size-12 min-h-12 min-w-12 place-items-center rounded-full bg-white text-2xl text-teal-950 shadow-md transition-transform active:scale-95"
     : "inline-flex min-h-12 items-center justify-center rounded-full border border-teal-900 px-5 py-3 font-semibold text-teal-950 transition-colors active:scale-95";
 
   return (
@@ -33,7 +33,8 @@ export function FavoritoDestino({
           aria-pressed={favoritoOptimista}
           disabled={pendiente}
           className={`${estilo} disabled:opacity-80 aria-pressed:text-rose-700`}
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             cambiarError(null);
             iniciarCambio(async () => {
               const proximo = !favoritoOptimista;
@@ -56,6 +57,7 @@ export function FavoritoDestino({
           href="/ingresar?aviso=sesion"
           aria-label={`Iniciar sesión para guardar ${destino.nombre} como favorito`}
           className={estilo}
+          onClick={(e) => e.stopPropagation()}
         >
           {compacto ? (
             <span aria-hidden="true">♡</span>

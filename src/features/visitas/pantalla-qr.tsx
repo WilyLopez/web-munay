@@ -14,6 +14,15 @@ import {
   type PantallaVisitas,
   type Visita,
 } from "./tipos";
+import { VisorQr3D } from "./visor-qr-3d";
+import { LectorQrAdmin } from "./lector-qr-admin";
+import {
+  asegurarQr3DParaDestino,
+  construirUrlVistaPublica3D,
+  forzarRotacionQr3D,
+  verificarSaludApiQr3D,
+  type ItemQr3D,
+} from "./servicio-api-qr3d";
 
 function CodigoQr({ valor }: { valor: string }) {
   const lienzo = useRef<HTMLCanvasElement>(null);
@@ -172,6 +181,13 @@ export function PantallaQr({ slug }: { slug: string }) {
   const [renovando, cambiarRenovando] = useState(false);
   const [sincronizando, cambiarSincronizando] = useState(false);
 
+  // Estados visuales e integraciones
+  const [modoVisual, setModoVisual] = useState<"2d" | "3d">("2d");
+  const [mostrarLectorCamara, setMostrarLectorCamara] = useState(false);
+  const [itemQr3d, setItemQr3d] = useState<ItemQr3D | null>(null);
+  const [salud3d, setSalud3d] = useState<boolean | null>(null);
+  const [rotando3d, setRotando3d] = useState(false);
+
   const sincronizar = useCallback(
     async function consultar(codigoId?: string) {
       if (bloqueo.current || !navigator.onLine) return;
@@ -281,6 +297,36 @@ export function PantallaQr({ slug }: { slug: string }) {
     return () => window.clearTimeout(renovar);
   }, [venceLocal, sincronizar]);
 
+  // Sincronización proactiva con API 3D-QR
+  useEffect(() => {
+    let cancelado = false;
+    async function sincronizar3d() {
+      if (!pantalla?.datos?.destino) return;
+      const salud = await verificarSaludApiQr3D();
+      if (cancelado) return;
+      setSalud3d(salud.disponible);
+
+      if (salud.disponible) {
+        const urlMunay = generarEnlaceQr(
+          pantalla.datos.codigo.valor,
+          typeof window !== "undefined" ? window.location.origin : ""
+        );
+        const item = await asegurarQr3DParaDestino(
+          slug,
+          pantalla.datos.destino.nombre,
+          urlMunay
+        );
+        if (!cancelado && item) {
+          setItemQr3d(item);
+        }
+      }
+    }
+    void sincronizar3d();
+    return () => {
+      cancelado = true;
+    };
+  }, [slug, pantalla?.datos]);
+
   const restante = pantalla ? Math.max(0, pantalla.venceLocal - ahora) : 0;
   const codigo = pantalla?.datos.codigo;
   useReintentoAlVencer(
@@ -292,36 +338,173 @@ export function PantallaQr({ slug }: { slug: string }) {
     : 1;
   const vigente = codigo && restante > 0 && !renovando;
 
+  function descargarQrPng() {
+    if (!codigo) return;
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      "canvas[aria-label='QR de verificación de visita']"
+    );
+    if (!canvas) return;
+    const enlace = document.createElement("a");
+    enlace.download = `qr-munay-${slug}.png`;
+    enlace.href = canvas.toDataURL("image/png");
+    enlace.click();
+  }
+
+  function imprimirCartel() {
+    if (!codigo || !pantalla) return;
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      "canvas[aria-label='QR de verificación de visita']"
+    );
+    const dataUrl = canvas ? canvas.toDataURL("image/png") : "";
+    const ventana = window.open("", "_blank");
+    if (!ventana) return;
+    ventana.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>QR de Acceso - ${pantalla.datos.destino.nombre}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 40px; color: #14312b; background: #fff; }
+    .card { max-width: 440px; margin: 0 auto; border: 2px solid #14312b; border-radius: 24px; padding: 32px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    h1 { font-size: 24px; margin-bottom: 8px; color: #11342c; font-family: serif; }
+    p.sub { font-size: 14px; color: #526a60; margin-bottom: 24px; }
+    img.qr { width: 300px; height: 300px; margin: 0 auto 20px; display: block; border-radius: 12px; }
+    .inst { font-size: 13px; color: #335346; line-height: 1.5; margin-top: 16px; }
+    .badge { display: inline-block; padding: 4px 14px; background: #e6f4ea; color: #137333; border-radius: 99px; font-size: 12px; font-weight: 600; margin-bottom: 16px; }
+    @media print { body { padding: 0; } .card { box-shadow: none; border-color: #000; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Atractivo Oficial · Munay</span>
+    <h1>${pantalla.datos.destino.nombre}</h1>
+    <p class="sub">Verificación de Visita Turística</p>
+    ${dataUrl ? `<img class="qr" src="${dataUrl}" alt="Código QR de Visita">` : ""}
+    <p class="inst">Apunta con la cámara de tu teléfono móvil o desde la web para escanear el código y registrar tu visita en Munay.</p>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`);
+    ventana.document.close();
+  }
+
+  async function ejecutarRotacion3D() {
+    if (!itemQr3d) return;
+    setRotando3d(true);
+    try {
+      await forzarRotacionQr3D(itemQr3d.id);
+      if (codigo?.id) void sincronizar(codigo.id);
+    } finally {
+      setRotando3d(false);
+    }
+  }
+
+  const urlVisitaCanonica =
+    vigente && pantalla
+      ? generarEnlaceQr(
+          pantalla.datos.codigo.valor,
+          typeof window !== "undefined" ? window.location.origin : ""
+        )
+      : "";
+
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[1.2fr_1fr]">
-      <section className="space-y-5 rounded-3xl border border-stone-200 bg-white p-5 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-teal-950">Código de acceso</h2>
-          <span
-            className={
-              vigente
-                ? "rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-950"
-                : "rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold text-stone-700"
-            }
-          >
-            {vigente
-              ? "Sesión activa"
-              : error
-                ? "QR no disponible"
-                : "Sincronizando"}
-          </span>
+    <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
+      <section className="space-y-5 rounded-3xl border border-stone-200 bg-white p-5 sm:p-7 shadow-sm">
+        {/* Cabecera con estado y switch de vista */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
+          <div>
+            <h2 className="text-xl font-bold text-teal-950">Código de acceso</h2>
+            <p className="text-xs text-stone-600">
+              Generación y rotación dinámica para control de acceso al destino.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={
+                vigente
+                  ? "rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-950"
+                  : "rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700"
+              }
+            >
+              {vigente
+                ? "Sesión activa"
+                : error
+                  ? "QR no disponible"
+                  : "Sincronizando"}
+            </span>
+          </div>
         </div>
+
+        {/* Barra de pestañas y herramientas */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Selector de modo 2D vs 3D */}
+          <div className="inline-flex rounded-xl bg-stone-100 p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setModoVisual("2d")}
+              className={`rounded-lg px-3 py-1.5 transition-all ${
+                modoVisual === "2d"
+                  ? "bg-white text-teal-950 shadow-xs"
+                  : "text-stone-600 hover:text-teal-950"
+              }`}
+            >
+              Vista 2D (HD)
+            </button>
+            <button
+              type="button"
+              onClick={() => setModoVisual("3d")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all ${
+                modoVisual === "3d"
+                  ? "bg-white text-teal-950 shadow-xs"
+                  : "text-stone-600 hover:text-teal-950"
+              }`}
+            >
+              <span>🏛️ Vista 3D Interactiva</span>
+              {salud3d && (
+                <span
+                  className="size-1.5 rounded-full bg-emerald-500"
+                  title="API 3D-QR activa"
+                />
+              )}
+            </button>
+          </div>
+
+          {/* Botón para abrir el Lector de Cámara del Administrador */}
+          <button
+            type="button"
+            onClick={() => setMostrarLectorCamara((prev) => !prev)}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-all ${
+              mostrarLectorCamara
+                ? "border-teal-700 bg-teal-950 text-white"
+                : "border-teal-300 bg-teal-50 text-teal-950 hover:bg-teal-100"
+            }`}
+          >
+            <span>📷</span>
+            <span>{mostrarLectorCamara ? "Ocultar cámara" : "Probar con cámara web"}</span>
+          </button>
+        </div>
+
+        {/* Panel del Escáner de Cámara */}
+        {mostrarLectorCamara && (
+          <LectorQrAdmin
+            codigoActivoEsperado={codigo?.valor}
+            nombreDestino={pantalla?.datos.destino.nombre}
+            onCerrar={() => setMostrarLectorCamara(false)}
+          />
+        )}
+
+        {/* Detalles de la sesión */}
         {vigente && (
-          <dl className="space-y-3 rounded-xl bg-[#f3f6f2] p-4 text-sm">
+          <dl className="grid gap-2 rounded-xl bg-[#f3f6f2] p-3 text-xs sm:grid-cols-2">
             <div>
-              <dt className="text-stone-600">Sesión del QR</dt>
-              <dd className="mt-1 break-all font-mono text-xs font-medium text-[#174238]">
+              <dt className="text-stone-500">Sesión del QR</dt>
+              <dd className="mt-0.5 break-all font-mono font-medium text-[#174238]">
                 {codigo.id}
               </dd>
             </div>
             <div>
-              <dt className="text-stone-600">Generado el · hora de Lima</dt>
-              <dd className="mt-1 font-medium text-[#174238]">
+              <dt className="text-stone-500">Hora de generación (Lima)</dt>
+              <dd className="mt-0.5 font-medium text-[#174238]">
                 <time dateTime={codigo.creadoEn}>
                   {fechaVisita.format(new Date(codigo.creadoEn))}
                 </time>
@@ -329,9 +512,78 @@ export function PantallaQr({ slug }: { slug: string }) {
             </div>
           </dl>
         )}
+
+        {/* Visualizador QR (Modo 2D o Modo 3D) */}
         <div className="rounded-2xl bg-[#f5f2e8] p-3 sm:p-5">
           {vigente ? (
-            <CodigoQr key={codigo.id} valor={codigo.valor} />
+            modoVisual === "2d" ? (
+              <div className="space-y-4">
+                <CodigoQr key={codigo.id} valor={codigo.valor} />
+                {/* Herramientas de descarga e impresión en 2D */}
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={descargarQrPng}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 shadow-xs active:scale-95 transition-all"
+                  >
+                    <span>📥</span>
+                    <span>Descargar PNG HD</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={imprimirCartel}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 shadow-xs active:scale-95 transition-all"
+                  >
+                    <span>🖨️</span>
+                    <span>Imprimir Cartel</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="relative overflow-hidden rounded-2xl border border-teal-950/20 bg-[#070a11]">
+                  <VisorQr3D
+                    urlVisita={urlVisitaCanonica}
+                    nombreDestino={pantalla.datos.destino.nombre}
+                    onAlternarModoPlano={() => setModoVisual("2d")}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-1.5 text-stone-600">
+                    <span
+                      className={`size-2 rounded-full ${
+                        salud3d ? "bg-emerald-500" : "bg-stone-400"
+                      }`}
+                    />
+                    <span>
+                      {salud3d
+                        ? "API 3D-QR conectada (Puerto 3100)"
+                        : "Visor 3D nativo Three.js activo"}
+                    </span>
+                  </div>
+                  {itemQr3d && (
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={construirUrlVistaPublica3D(itemQr3d)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-teal-900 underline hover:text-teal-700"
+                      >
+                        <span>Tótem 3D público ↗</span>
+                      </a>
+                      <button
+                        type="button"
+                        disabled={rotando3d}
+                        onClick={() => void ejecutarRotacion3D()}
+                        className="rounded-lg border border-stone-300 bg-white px-2 py-1 font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                      >
+                        {rotando3d ? "Rotando 3D…" : "Rotar textura 3D"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
           ) : (
             <p
               role="status"
@@ -342,6 +594,8 @@ export function PantallaQr({ slug }: { slug: string }) {
             </p>
           )}
         </div>
+
+        {/* Barra de progreso de renovación */}
         {vigente && (
           <div className="space-y-2">
             <div className="flex flex-wrap justify-between gap-2 text-sm text-stone-700">
@@ -368,22 +622,27 @@ export function PantallaQr({ slug }: { slug: string }) {
             </div>
           </div>
         )}
-        <p className="text-sm text-stone-700">
-          Varias personas pueden escanear el mismo QR mientras esté activo.
-          Quien ya comprobó el código puede confirmar su ubicación aunque se
-          renueve.
+
+        <p className="text-xs leading-relaxed text-stone-600">
+          Código descartable de un solo uso. Una vez escaneado con la cámara de
+          un visitante, se invalida y se genera uno nuevo automáticamente. Quien
+          ya comprobó el código puede confirmar su ubicación con su permiso
+          temporal.
         </p>
+
+        {/* Acciones principales */}
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href={`/pantalla-qr?destino=${encodeURIComponent(slug)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center rounded-xl bg-teal-950 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+            className="inline-flex min-h-11 items-center rounded-xl bg-teal-950 px-4 text-sm font-semibold text-white hover:bg-teal-800 shadow-xs"
           >
             Abrir pantalla para visitantes ↗
           </Link>
           <BotonCopiarEnlaceTransmision slug={slug} />
         </div>
+
         {requiereSesion && (
           <Link
             href="/ingresar?aviso=sesion"
@@ -392,6 +651,7 @@ export function PantallaQr({ slug }: { slug: string }) {
             Iniciar sesión
           </Link>
         )}
+
         {error && !bloqueada && (
           <button
             type="button"
@@ -402,6 +662,8 @@ export function PantallaQr({ slug }: { slug: string }) {
             Reintentar sincronización
           </button>
         )}
+
+        {/* Cuadro de confirmación de renovación manual */}
         {vigente &&
           (confirmacion === codigo.id ? (
             <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
@@ -441,7 +703,9 @@ export function PantallaQr({ slug }: { slug: string }) {
             </button>
           ))}
       </section>
-      <section className="space-y-5 rounded-3xl border border-stone-200 bg-white p-5 sm:p-7">
+
+      {/* Sección lateral de actividad y estadísticas */}
+      <section className="space-y-5 rounded-3xl border border-stone-200 bg-white p-5 sm:p-7 shadow-sm">
         <div className="space-y-2">
           <h2 className="text-xl font-bold text-teal-950">
             Actividad de visitas
@@ -456,6 +720,7 @@ export function PantallaQr({ slug }: { slug: string }) {
               : "Actualización periódica cada 4 segundos"}
           </p>
         </div>
+
         {pantalla && (
           <>
             <div className="rounded-2xl bg-teal-50 p-5 text-teal-950">
