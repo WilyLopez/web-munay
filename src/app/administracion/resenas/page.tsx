@@ -2,7 +2,6 @@ import {
   OpinionResumen,
   DetalleOpinion,
 } from "@/features/administracion/opinion-encargado";
-import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { accesoPanel } from "@/features/administracion/acceso";
@@ -29,92 +28,196 @@ const decimal = new Intl.NumberFormat("es-PE", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
-const panel = "min-w-0 rounded-2xl border border-[#d5e0d6] bg-white";
-const distribucion =
-  "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]";
 
-function ResumenResenas({ datos }: { datos: ListadoResenas }) {
-  const porCalificacion = new Map(
-    datos.distribucion.map(({ calificacion, total }) => [calificacion, total]),
+function TarjetasKpiCompactas({
+  datos,
+  slugDestino,
+}: {
+  datos: ListadoResenas;
+  slugDestino: string;
+}) {
+  const porcentajeVerificadas =
+    datos.total > 0 ? Math.round((datos.verificadas / datos.total) * 100) : 0;
+
+  const calificacionTexto =
+    datos.promedio === null
+      ? "Sin opiniones"
+      : datos.promedio >= 4.5
+        ? "Excelente reputación"
+        : datos.promedio >= 3.5
+          ? "Buena valoración"
+          : "Requiere atención";
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <div className="flex items-center justify-between rounded-xl border border-[#d5e0d6] bg-white p-3.5 shadow-xs">
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#526a60]">
+            Calificación
+          </span>
+          <div className="mt-0.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold tracking-tight text-[#14382e]">
+              {datos.promedio === null ? "—" : decimal.format(datos.promedio)}
+            </span>
+            <span className="text-xs text-amber-500 font-bold">★</span>
+            <span className="text-[11px] text-[#526a60]">/ 5</span>
+          </div>
+        </div>
+        <span className="rounded-lg bg-[#edf4ed] px-2.5 py-1 text-xs font-semibold text-[#174238]">
+          {calificacionTexto}
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between rounded-xl border border-[#d5e0d6] bg-white p-3.5 shadow-xs">
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#526a60]">
+            Total de opiniones
+          </span>
+          <div className="mt-0.5 flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold tracking-tight text-[#14382e]">
+              {numero.format(datos.total)}
+            </span>
+            <span className="text-xs text-[#526a60]">reseñas</span>
+          </div>
+        </div>
+        <span className="text-xs text-[#526a60] text-right font-medium">
+          {porcentajeVerificadas}% con QR
+        </span>
+      </div>
+
+      <Link
+        href={`${ruta}?destino=${encodeURIComponent(slugDestino)}&respuesta=pendiente`}
+        className="group flex items-center justify-between rounded-xl border border-[#d5e0d6] bg-white p-3.5 shadow-xs transition-colors hover:border-amber-400 hover:bg-amber-50/40"
+      >
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#526a60] group-hover:text-amber-900">
+              Por responder
+            </span>
+            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+          </div>
+          <div className="mt-0.5 flex items-baseline gap-1">
+            <span className="text-xs font-semibold text-amber-900">
+              Ver pendientes
+            </span>
+            <span className="text-xs text-amber-800">↗</span>
+          </div>
+        </div>
+        <span className="rounded-lg bg-amber-100/70 px-2.5 py-1 text-xs font-semibold text-amber-900">
+          Prioritario
+        </span>
+      </Link>
+    </div>
+  );
+}
+
+function PildorasFiltros({
+  parametros,
+  slugDestino,
+}: {
+  parametros: Consulta;
+  slugDestino: string;
+}) {
+  const activo = (clave: string, valor?: string) => {
+    if (!valor) {
+      return (
+        !parametros.respuesta &&
+        !parametros.foto &&
+        !parametros.estrellas &&
+        !parametros.desde &&
+        !parametros.hasta
+      );
+    }
+    return parametros[clave as keyof Consulta] === valor;
+  };
+
+  const crearUrl = (modificaciones: Partial<Consulta>) => {
+    const params = new URLSearchParams();
+    params.set("destino", slugDestino);
+    if (parametros.orden) params.set("orden", parametros.orden);
+
+    const merged = { ...parametros, ...modificaciones };
+    for (const k of ["respuesta", "foto", "estrellas", "orden"] as const) {
+      if (merged[k]) params.set(k, merged[k]!);
+    }
+    return `${ruta}?${params}`;
+  };
+
+  const hayFiltrosActivos = Boolean(
+    parametros.respuesta ||
+      parametros.foto ||
+      parametros.estrellas ||
+      parametros.desde ||
+      parametros.hasta,
   );
 
   return (
-    <aside
-      className={`${panel} p-4 sm:p-5`}
-      aria-labelledby="resumen-opiniones"
-    >
-      <h2 id="resumen-opiniones" className="font-serif text-xl text-[#14382e]">
-        Resumen de opiniones
-      </h2>
-      <dl className="mt-4 grid grid-cols-2 gap-3">
-        <div className="col-span-2 rounded-xl bg-[#174238] p-4 text-white">
-          <dt className="text-sm font-semibold text-teal-100">
-            Calificación promedio
-          </dt>
-          <dd className="mt-1 text-2xl font-semibold tabular-nums">
-            {datos.promedio === null ? (
-              "Sin calificaciones"
-            ) : (
-              <>
-                {decimal.format(datos.promedio)}
-                <span className="ml-2 text-sm font-medium text-teal-100">
-                  de 5
-                </span>
-              </>
-            )}
-          </dd>
-        </div>
-        <div className="rounded-xl bg-[#f0f5ef] p-3">
-          <dt className="text-sm text-[#426456]">Publicadas</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums">
-            {numero.format(datos.total)}
-          </dd>
-        </div>
-        <div className="rounded-xl bg-[#f0f5ef] p-3">
-          <dt className="text-sm text-[#426456]">Verificadas</dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums">
-            {numero.format(datos.verificadas)}
-          </dd>
-        </div>
-      </dl>
-      {datos.total > 0 && (
-        <>
-          <h3 className="mt-5 text-sm font-semibold text-[#14382e]">
-            Distribución por estrellas
-          </h3>
-          <ul className="mt-2 space-y-2">
-            {[5, 4, 3, 2, 1].map((estrellas) => {
-              const total = porCalificacion.get(estrellas) ?? 0;
-              return (
-                <li
-                  key={estrellas}
-                  className="grid grid-cols-[2rem_minmax(0,1fr)_3.5rem] items-center gap-2 text-sm"
-                >
-                  <span>
-                    {estrellas}
-                    <span aria-hidden="true"> ★</span>
-                    <span className="sr-only"> estrellas</span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="h-2 overflow-hidden rounded-full bg-[#e5eee7]"
-                  >
-                    <span
-                      className="block h-full rounded-full bg-[#447862]"
-                      style={{ width: `${(total / datos.total) * 100}%` }}
-                    />
-                  </span>
-                  <span className="text-right tabular-nums">
-                    {numero.format(total)}
-                    <span className="sr-only"> reseñas</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#d5e0d6] bg-white p-2.5">
+      <nav aria-label="Filtros rápidos" className="flex flex-wrap items-center gap-1">
+        <Link
+          href={`${ruta}?destino=${encodeURIComponent(slugDestino)}`}
+          aria-current={activo("todas") ? "page" : undefined}
+          className="rounded-lg px-3 py-1 text-xs font-semibold transition-colors aria-[current=page]:bg-[#174238] aria-[current=page]:text-white hover:bg-[#edf4ed] text-[#426456]"
+        >
+          Todas
+        </Link>
+        <Link
+          href={crearUrl({
+            respuesta:
+              parametros.respuesta === "pendiente" ? undefined : "pendiente",
+          })}
+          aria-current={activo("respuesta", "pendiente") ? "page" : undefined}
+          className="flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors aria-[current=page]:bg-amber-800 aria-[current=page]:text-white hover:bg-amber-50 text-amber-900 border border-amber-200"
+        >
+          <span className="size-1.5 rounded-full bg-amber-500" />
+          Por responder
+        </Link>
+        <Link
+          href={crearUrl({
+            respuesta:
+              parametros.respuesta === "respondida" ? undefined : "respondida",
+          })}
+          aria-current={activo("respuesta", "respondida") ? "page" : undefined}
+          className="rounded-lg px-3 py-1 text-xs font-semibold transition-colors aria-[current=page]:bg-[#174238] aria-[current=page]:text-white hover:bg-[#edf4ed] text-[#426456]"
+        >
+          Respondidas
+        </Link>
+        <Link
+          href={crearUrl({ foto: parametros.foto === "1" ? undefined : "1" })}
+          aria-current={activo("foto", "1") ? "page" : undefined}
+          className="rounded-lg px-3 py-1 text-xs font-semibold transition-colors aria-[current=page]:bg-[#174238] aria-[current=page]:text-white hover:bg-[#edf4ed] text-[#426456]"
+        >
+          Con fotos
+        </Link>
+        <Link
+          href={crearUrl({
+            estrellas: parametros.estrellas === "5" ? undefined : "5",
+          })}
+          aria-current={activo("estrellas", "5") ? "page" : undefined}
+          className="rounded-lg px-3 py-1 text-xs font-semibold transition-colors aria-[current=page]:bg-[#174238] aria-[current=page]:text-white hover:bg-[#edf4ed] text-[#426456]"
+        >
+          5 estrellas
+        </Link>
+        <Link
+          href={crearUrl({
+            orden: parametros.orden === "menor" ? undefined : "menor",
+          })}
+          aria-current={parametros.orden === "menor" ? "page" : undefined}
+          className="rounded-lg px-3 py-1 text-xs font-semibold transition-colors aria-[current=page]:bg-[#174238] aria-[current=page]:text-white hover:bg-[#edf4ed] text-[#426456]"
+        >
+          Menor nota
+        </Link>
+      </nav>
+
+      {hayFiltrosActivos && (
+        <Link
+          href={`${ruta}?destino=${encodeURIComponent(slugDestino)}`}
+          className="px-2 text-xs font-semibold text-rose-800 underline hover:text-rose-950"
+        >
+          Limpiar filtros
+        </Link>
       )}
-    </aside>
+    </div>
   );
 }
 
@@ -122,10 +225,14 @@ async function ResultadosResenas({
   filtro,
   pagina,
   seleccion,
+  parametros,
+  slugDestino,
 }: {
   filtro: string;
   pagina: number;
   seleccion?: string;
+  parametros: Consulta;
+  slugDestino: string;
 }) {
   const resultado = await solicitarVisitas<ListadoResenas>(
     `/resenas?${filtro}&pagina=${pagina}&administracion=1`,
@@ -133,8 +240,10 @@ async function ResultadosResenas({
 
   if (!resultado.ok) {
     return (
-      <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950">
-        <p role="alert">{resultado.mensaje}</p>
+      <div className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-950">
+        <p role="alert" className="text-sm font-semibold">
+          {resultado.mensaje}
+        </p>
         {![401, 403, 404].includes(resultado.estado) && (
           <BotonActualizarPanel reintentar />
         )}
@@ -143,91 +252,100 @@ async function ResultadosResenas({
   }
 
   const datos = resultado.datos;
-  const botonPagina =
-    "inline-flex min-h-11 items-center rounded-lg border border-[#b8cbbb] bg-white px-3 text-sm font-semibold text-[#174238] hover:bg-[#edf4ed]";
   const primeraPagina = `${ruta}?${filtro}`;
   const volver = `${primeraPagina}&pagina=${pagina}`;
   const elegida = datos.resenas.find(({ id }) => id === seleccion);
 
   return (
-    <div className={distribucion}>
-      <section
-        className={`${panel} xl:col-start-1 xl:row-start-1`}
-        aria-labelledby="opiniones-publicadas"
-      >
-        <h2
-          id="opiniones-publicadas"
-          className="border-b border-[#d5e0d6] px-4 py-4 font-serif text-2xl text-[#14382e] sm:px-6"
-        >
-          Opiniones encontradas ({numero.format(datos.total)})
-        </h2>
+    <div className="space-y-4">
+      <TarjetasKpiCompactas datos={datos} slugDestino={slugDestino} />
+
+      <PildorasFiltros parametros={parametros} slugDestino={slugDestino} />
+
+      <section className="space-y-3" aria-labelledby="opiniones-publicadas">
+        <div className="flex items-center justify-between px-1">
+          <h2
+            id="opiniones-publicadas"
+            className="text-xs font-bold uppercase tracking-wider text-[#426456]"
+          >
+            Listado de opiniones ({numero.format(datos.total)})
+          </h2>
+          <span className="text-xs text-[#526a60]">
+            Página {numero.format(pagina)} de{" "}
+            {Math.max(1, Math.ceil(datos.total / 10))}
+          </span>
+        </div>
+
         {datos.resenas.length > 0 ? (
-          <ul className="divide-y divide-[#d5e0d6]">
+          <div className="overflow-hidden rounded-2xl border border-[#d5e0d6] bg-white divide-y divide-[#edf3ec]">
             {datos.resenas.map((resena) => (
-              <li key={resena.id} className="px-4 sm:px-6">
-                <OpinionResumen
-                  resena={resena}
-                  href={`${volver}&resena=${encodeURIComponent(resena.id)}`}
-                />
-              </li>
+              <OpinionResumen
+                key={resena.id}
+                resena={resena}
+                href={`${volver}&resena=${encodeURIComponent(resena.id)}`}
+              />
             ))}
-          </ul>
+          </div>
         ) : (
-          <div className="space-y-2 p-4 text-sm text-stone-700 sm:p-6">
-            <p>
-              {datos.total > 0
-                ? "Esta página está vacía."
-                : "No hay reseñas que coincidan con estos filtros."}
-            </p>
-            {pagina > 1 && (
-              <Link
-                href={primeraPagina}
-                className="inline-flex min-h-11 items-center font-semibold text-[#174238] underline underline-offset-4"
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#d5e0d6] bg-white py-12 px-4 text-center">
+            <div className="flex size-12 items-center justify-center rounded-xl bg-[#edf4ed] text-[#174238]">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                className="size-6"
+                aria-hidden="true"
               >
-                Volver a la primera página
-              </Link>
-            )}
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+              </svg>
+            </div>
+            <h3 className="mt-3 font-serif text-base font-bold text-[#14382e]">
+              No hay opiniones con los filtros seleccionados
+            </h3>
+            <p className="mt-1 max-w-sm text-xs text-[#526a60]">
+              Prueba cambiando los filtros para ver otras reseñas de tus
+              visitantes.
+            </p>
+            <Link
+              href={`${ruta}?destino=${encodeURIComponent(slugDestino)}`}
+              className="mt-3 rounded-lg border border-[#ccd9cf] px-3.5 py-1.5 text-xs font-semibold text-[#173b32] hover:bg-[#edf4ed]"
+            >
+              Restablecer filtros
+            </Link>
           </div>
         )}
+
         {(pagina > 1 || datos.hayMas) && (
           <nav
             aria-label="Páginas de reseñas"
-            className="flex flex-wrap items-center gap-2 border-t border-[#d5e0d6] px-4 py-3 sm:px-6"
+            className="flex items-center justify-center gap-3 pt-2"
           >
             {pagina > 1 && (
               <Link
-                className={botonPagina}
+                className="rounded-lg border border-[#ccd9cf] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#173b32] hover:bg-[#edf4ed]"
                 rel="prev"
                 href={`${primeraPagina}&pagina=${pagina - 1}`}
               >
-                Anterior
+                Página anterior
               </Link>
             )}
-            <span
-              aria-current="page"
-              className="px-1 text-sm font-medium text-stone-700"
-            >
+            <span className="text-xs font-medium text-[#526a60]">
               Página {numero.format(pagina)}
             </span>
-            {datos.hayMas && pagina < 99999 && (
+            {datos.hayMas && (
               <Link
-                className={botonPagina}
+                className="rounded-lg border border-[#ccd9cf] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#173b32] hover:bg-[#edf4ed]"
                 rel="next"
                 href={`${primeraPagina}&pagina=${pagina + 1}`}
               >
-                Siguiente
+                Siguiente página
               </Link>
             )}
           </nav>
         )}
       </section>
-      <div className="space-y-3">
-        <ResumenResenas datos={datos} />
-        <p className="px-2 text-xs leading-relaxed text-[#526a60]">
-          El resumen corresponde a los filtros aplicados. Las reseñas negativas
-          ayudan a identificar mejoras; repórtalas solo si incumplen las normas.
-        </p>
-      </div>
+
       {elegida && (
         <DetalleOpinion key={elegida.id} resena={elegida} volver={volver} />
       )}
@@ -241,10 +359,13 @@ async function ResenasAsignadas({ consulta }: { consulta: Promise<Consulta> }) {
     consulta,
     solicitarVisitas<DestinoVisita[]>("/visitas/administracion"),
   ]);
+
   if (!acceso.ok) {
     return (
-      <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-950">
-        <p role="alert">{acceso.mensaje}</p>
+      <div className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-950">
+        <p role="alert" className="text-sm font-semibold">
+          {acceso.mensaje}
+        </p>
         {![401, 403, 404].includes(acceso.estado) && (
           <BotonActualizarPanel reintentar />
         )}
@@ -256,18 +377,19 @@ async function ResenasAsignadas({ consulta }: { consulta: Promise<Consulta> }) {
   const elegido = destino
     ? acceso.datos.find(({ slug }) => slug === destino)
     : acceso.datos[0];
+
   if (!elegido) {
     return (
-      <div className={`${panel} space-y-2 p-5`}>
-        <p role="status">
+      <div className="rounded-2xl border border-[#d5e0d6] bg-white p-6 space-y-3 text-center">
+        <p className="text-sm text-[#4d665b]">
           {acceso.datos.length
-            ? "El atractivo no está disponible para tu cuenta."
+            ? "El atractivo solicitado no está disponible para tu cuenta."
             : "Tu cuenta aún no tiene un atractivo asignado."}
         </p>
         {acceso.datos.length > 0 && (
           <Link
             href={ruta}
-            className="inline-flex min-h-11 items-center font-semibold text-[#174238] underline underline-offset-4"
+            className="inline-flex items-center text-xs font-semibold text-[#173b32] underline"
           >
             Ver reseñas del atractivo asignado
           </Link>
@@ -280,10 +402,12 @@ async function ResenasAsignadas({ consulta }: { consulta: Promise<Consulta> }) {
   const ordenActual = ["calificacion", "menor"].includes(orden ?? "")
     ? orden!
     : "recientes";
+
   const filtros = new URLSearchParams({
     destino: elegido.slug,
     orden: ordenActual,
   });
+
   for (const clave of [
     "estrellas",
     "desde",
@@ -293,130 +417,40 @@ async function ResenasAsignadas({ consulta }: { consulta: Promise<Consulta> }) {
   ] as const) {
     if (parametros[clave]) filtros.set(clave, parametros[clave]!);
   }
+
   const filtro = filtros.toString();
-  const campo =
-    "min-h-11 w-full rounded-xl border border-[#b8cbbb] bg-white px-3 font-medium";
 
   return (
-    <>
-      <div className="flex flex-col gap-4 border-b border-[#d5e0d6] pb-5 ">
-        <h2 className="min-w-0 wrap-anywhere font-serif text-2xl text-[#14382e] sm:text-3xl">
-          {elegido.nombre}
-        </h2>
-        <Form
-          key={filtro}
-          action={ruta}
-          className="grid w-full items-end gap-3 sm:flex sm:flex-wrap"
-        >
-          {acceso.datos.length > 1 ? (
-            <label className="grid min-w-0 gap-1 text-sm font-semibold">
-              Atractivo
-              <select
-                name="destino"
-                defaultValue={elegido.slug}
-                className={`${campo} sm:max-w-64`}
-              >
-                {acceso.datos.map(({ id, slug, nombre }) => (
-                  <option key={id} value={slug}>
-                    {nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <input type="hidden" name="destino" value={elegido.slug} />
-          )}
-          <label className="grid gap-1 text-sm font-semibold">
-            Ordenar por
-            <select name="orden" defaultValue={ordenActual} className={campo}>
-              <option value="recientes">Más recientes</option>
-              <option value="calificacion">Mayor calificación</option>
-              <option value="menor">Menor calificación</option>
-            </select>
-          </label>
-          <details
-            className="w-full rounded-xl border border-[#d5e0d6] bg-white p-3 sm:basis-full"
-            open={Boolean(
-              parametros.estrellas ||
-              parametros.desde ||
-              parametros.hasta ||
-              parametros.foto ||
-              parametros.respuesta,
-            )}
-          >
-            <summary className="cursor-pointer py-1 text-sm font-semibold">
-              Filtros avanzados
-            </summary>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="grid gap-1 text-sm">
-                Estrellas
-                <select
-                  name="estrellas"
-                  defaultValue={parametros.estrellas ?? ""}
-                  className={campo}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d5e0d6] pb-4">
+        <div>
+          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#14382e]">
+            {elegido.nombre}
+          </h1>
+          <p className="mt-0.5 text-xs text-[#526a60]">
+            Reseñas y atención a visitantes.
+          </p>
+        </div>
+
+        {acceso.datos.length > 1 && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-[#526a60]">Cambiar:</span>
+            <div className="flex flex-wrap gap-1">
+              {acceso.datos.map(({ id, slug, nombre }) => (
+                <Link
+                  key={id}
+                  href={`${ruta}?destino=${encodeURIComponent(slug)}`}
+                  aria-current={slug === elegido.slug ? "page" : undefined}
+                  className="rounded-lg border border-[#ccd9cf] px-2.5 py-1 text-xs font-semibold transition-colors aria-[current=page]:border-[#174238] aria-[current=page]:bg-[#174238] aria-[current=page]:text-white hover:bg-[#edf4ed]"
                 >
-                  <option value="">Todas</option>
-                  {[5, 4, 3, 2, 1].map((valor) => (
-                    <option key={valor} value={valor}>
-                      {valor} de 5
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm">
-                Desde
-                <input
-                  type="date"
-                  name="desde"
-                  defaultValue={parametros.desde}
-                  className={campo}
-                />
-              </label>
-              <label className="grid gap-1 text-sm">
-                Hasta
-                <input
-                  type="date"
-                  name="hasta"
-                  defaultValue={parametros.hasta}
-                  min={parametros.desde}
-                  className={campo}
-                />
-              </label>
-              <label className="grid gap-1 text-sm">
-                Respuesta oficial
-                <select
-                  name="respuesta"
-                  defaultValue={parametros.respuesta ?? ""}
-                  className={campo}
-                >
-                  <option value="">Todas</option>
-                  <option value="pendiente">Pendientes de respuesta</option>
-                  <option value="respondida">Con respuesta oficial</option>
-                </select>
-              </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="foto"
-                  value="1"
-                  defaultChecked={parametros.foto === "1"}
-                  className="size-4 accent-[#174238]"
-                />
-                Solo con fotografías
-              </label>
+                  {nombre}
+                </Link>
+              ))}
             </div>
-          </details>
-          <Link
-            href={`${ruta}?destino=${encodeURIComponent(elegido.slug)}`}
-            className="inline-flex min-h-11 items-center px-2 text-sm font-semibold underline underline-offset-4"
-          >
-            Limpiar filtros
-          </Link>
-          <button className="min-h-11 rounded-xl bg-[#174238] px-4 text-sm font-semibold text-white hover:bg-[#245649]">
-            Aplicar
-          </button>
-        </Form>
+          </div>
+        )}
       </div>
+
       <Suspense
         key={`${filtro}&pagina=${actual}`}
         fallback={<EsqueletoResenas />}
@@ -425,18 +459,27 @@ async function ResenasAsignadas({ consulta }: { consulta: Promise<Consulta> }) {
           filtro={filtro}
           pagina={actual}
           seleccion={parametros.resena}
+          parametros={parametros}
+          slugDestino={elegido.slug}
         />
       </Suspense>
-    </>
+    </div>
   );
 }
 
 function EsqueletoResenas() {
   return (
-    <div role="status" className={`${distribucion} motion-safe:animate-pulse`}>
-      <span className="sr-only">Cargando reseñas</span>
-      <div aria-hidden="true" className="h-72 rounded-2xl bg-[#e5eee7]" />
-      <div aria-hidden="true" className="h-56 rounded-2xl bg-[#e5eee7]" />
+    <div role="status" className="space-y-4 animate-pulse">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="h-16 rounded-xl border border-[#d5e0d6] bg-white"
+          />
+        ))}
+      </div>
+      <div className="h-10 rounded-xl border border-[#d5e0d6] bg-white" />
+      <div className="h-64 rounded-2xl border border-[#d5e0d6] bg-white" />
     </div>
   );
 }
@@ -447,10 +490,7 @@ export default function PaginaResenas({
   searchParams: Promise<Consulta>;
 }) {
   return (
-    <main className="mx-auto w-full max-w-[100rem] space-y-5 py-2 text-[#14382e]">
-      <h1 className="text-sm font-semibold text-[#426456]">
-        Reseñas del atractivo
-      </h1>
+    <main className="mx-auto w-full max-w-7xl space-y-4 py-2 text-[#14382e]">
       <Suspense fallback={<EsqueletoResenas />}>
         <ResenasAsignadas consulta={searchParams} />
       </Suspense>
