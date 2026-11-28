@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { createClient } from "@supabase/supabase-js";
+import { obtenerConfiguracionSupabase } from "@/features/autenticacion/supabase/configuracion";
 import { VisorQr3D } from "@/features/visitas/visor-qr-3d";
 import { prepararSubidaDestino } from "./ficha-operativa";
 import type { ItemQr3D } from "@/features/visitas/servicio-api-qr3d";
@@ -99,29 +101,57 @@ export function PestanaExperiencia3D({
     setSubiendoGlb(true);
 
     try {
+      let urlFinal = "";
       const preparacion = await prepararSubidaDestino(
         destinoId,
         "model/gltf-binary"
       );
-      if (preparacion.error || !preparacion.token || !preparacion.url) {
-        throw new Error(preparacion.error || "No se pudo obtener el token de subida.");
+      if (!preparacion.error && preparacion.token && preparacion.url && preparacion.archivo) {
+        try {
+          const { url, clave } = obtenerConfiguracionSupabase();
+          const supabase = createClient(url, clave, {
+            auth: {
+              persistSession: false,
+              autoRefreshToken: false,
+              detectSessionInUrl: false,
+            },
+          });
+          const { error: errorStorage } = await supabase.storage
+            .from("destinos")
+            .uploadToSignedUrl(preparacion.archivo, preparacion.token, archivo, {
+              contentType: "model/gltf-binary",
+              cacheControl: "86400",
+            });
+          if (!errorStorage) {
+            urlFinal = preparacion.url;
+          }
+        } catch {
+          // Respaldo servidor BFF
+        }
       }
 
-      // Subir archivo al storage firmado
-      const resSubida = await fetch(preparacion.url, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "model/gltf-binary",
-          Authorization: `Bearer ${preparacion.token}`,
-        },
-        body: archivo,
-      });
-
-      if (!resSubida.ok) {
-        throw new Error("Fallo la transferencia hacia el almacenamiento.");
+      if (!urlFinal) {
+        const formSubida = new FormData();
+        formSubida.append("accion", "subir_archivo");
+        formSubida.append("slug", slug);
+        formSubida.append("archivo", archivo);
+        const resSubida = await fetch("/api/administracion/qr3d", {
+          method: "POST",
+          body: formSubida,
+        });
+        const datosSubida = (await resSubida.json()) as {
+          url?: string;
+          error?: string;
+        };
+        if (!resSubida.ok || !datosSubida.url) {
+          throw new Error(
+            datosSubida.error || "No se pudo transferir el archivo al almacenamiento."
+          );
+        }
+        urlFinal = datosSubida.url;
       }
 
-      setModeloGlbUrl(preparacion.url);
+      setModeloGlbUrl(urlFinal);
       setModo("modelo_personalizado");
       setMensajeEstado("Modelo 3D (.glb) subido correctamente.");
     } catch (err) {

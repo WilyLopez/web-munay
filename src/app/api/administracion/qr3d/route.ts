@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, updateTag } from "next/cache";
 import { accesoPanel } from "@/features/administracion/acceso";
@@ -225,6 +227,40 @@ export async function POST(request: NextRequest) {
     const validacion = await validarAccesoDestino(slug);
     if (!validacion.autorizado) {
       return NextResponse.json({ error: validacion.error }, { status: validacion.estado });
+    }
+
+    if (accion === "subir_archivo") {
+      if (!archivoSubido) {
+        return NextResponse.json(
+          { error: "No se recibió ningún archivo." },
+          { status: 400 }
+        );
+      }
+      if (!/^[a-z0-9-]+$/i.test(slug)) {
+        return NextResponse.json({ error: "Slug no válido" }, { status: 400 });
+      }
+      const ext = path.extname(archivoSubido.name).toLowerCase();
+      if (![".glb", ".jpg", ".jpeg", ".png", ".webp"].includes(ext)) {
+        return NextResponse.json(
+          { error: "Formato no permitido. Usa .glb, .jpg, .png o .webp." },
+          { status: 400 }
+        );
+      }
+      if (archivoSubido.size > 25 * 1024 * 1024) {
+        return NextResponse.json(
+          { error: "El archivo supera los 25 MB." },
+          { status: 400 }
+        );
+      }
+
+      const nombreSeguro = `${crypto.randomUUID()}${ext}`;
+      const carpeta = path.join(process.cwd(), ".munay-3d-uploads", slug);
+      await mkdir(carpeta, { recursive: true });
+      const buffer = Buffer.from(await archivoSubido.arrayBuffer());
+      await writeFile(path.join(carpeta, nombreSeguro), buffer);
+
+      const urlPublica = `/api/visitas/3d-archivo/${encodeURIComponent(slug)}/${encodeURIComponent(nombreSeguro)}`;
+      return NextResponse.json({ exito: true, url: urlPublica });
     }
 
     if (accion === "rotar") {

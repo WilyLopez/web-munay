@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { createClient } from "@supabase/supabase-js";
+import { obtenerConfiguracionSupabase } from "@/features/autenticacion/supabase/configuracion";
 import { prepararSubidaDestino } from "@/features/administracion/ficha-operativa";
 import { inferirModeloDestino, type EstiloComposicion } from "./visor-qr-3d";
 import type { ItemQr3D } from "./servicio-api-qr3d";
@@ -97,8 +99,8 @@ export function PanelConfigQr3D({
       return;
     }
 
-    if (archivo.size > 20 * 1024 * 1024) {
-      setError("El archivo supera los 20 MB permitidos.");
+    if (archivo.size > 25 * 1024 * 1024) {
+      setError("El archivo supera los 25 MB permitidos.");
       return;
     }
 
@@ -109,38 +111,66 @@ export function PanelConfigQr3D({
 
     try {
       const mime = esGlb ? "model/gltf-binary" : archivo.type;
-      const prep = await prepararSubidaDestino(destinoId, mime);
-      if (prep.error || !prep.token || !prep.url) {
-        // Si Supabase storage no está configurado en entorno local, usamos URL de objeto para vista previa inmediata
-        const localUrl = URL.createObjectURL(archivo);
-        if (esGlb) {
-          actualizar({ modelo3dUrl: localUrl, estilo3d: "modelo_personalizado" });
-        } else {
-          actualizar({ imagen3dUrl: localUrl });
+      let urlFinal = "";
+
+      // 1. Intentar subida firmada a Supabase Storage
+      if (destinoId) {
+        const prep = await prepararSubidaDestino(destinoId, mime);
+        if (!prep.error && prep.token && prep.url && prep.archivo) {
+          try {
+            const { url, clave } = obtenerConfiguracionSupabase();
+            const supabase = createClient(url, clave, {
+              auth: {
+                persistSession: false,
+                autoRefreshToken: false,
+                detectSessionInUrl: false,
+              },
+            });
+            const { error: errorStorage } = await supabase.storage
+              .from("destinos")
+              .uploadToSignedUrl(prep.archivo, prep.token, archivo, {
+                contentType: mime,
+                cacheControl: "86400",
+              });
+            if (!errorStorage) {
+              urlFinal = prep.url;
+            }
+          } catch {
+            // Continuamos con el respaldo en el servidor BFF
+          }
         }
-        setMensaje("Archivo cargado para vista previa (recuerda pulsar Guardar y Sincronizar con API 3D).");
-        return;
       }
 
-      const resPut = await fetch(prep.url, {
-        method: "PUT",
-        headers: {
-          "Content-Type": mime,
-          Authorization: `Bearer ${prep.token}`,
-        },
-        body: archivo,
-      });
+      // 2. Respaldo automático en el servidor Next.js (útil si el bucket Supabase restringe archivos .glb)
+      if (!urlFinal) {
+        const formSubida = new FormData();
+        formSubida.append("accion", "subir_archivo");
+        formSubida.append("slug", slug);
+        formSubida.append("archivo", archivo);
 
-      if (!resPut.ok) {
-        throw new Error("No se pudo transferir el archivo al almacenamiento.");
+        const resSubida = await fetch("/api/administracion/qr3d", {
+          method: "POST",
+          body: formSubida,
+        });
+        const datosSubida = (await resSubida.json()) as {
+          exito?: boolean;
+          url?: string;
+          error?: string;
+        };
+        if (!resSubida.ok || !datosSubida.url) {
+          throw new Error(
+            datosSubida.error || "No se pudo transferir el archivo al almacenamiento."
+          );
+        }
+        urlFinal = datosSubida.url;
       }
 
       if (esGlb) {
-        actualizar({ modelo3dUrl: prep.url, estilo3d: "modelo_personalizado" });
-        setMensaje("Modelo 3D (.glb) asignado correctamente.");
+        actualizar({ modelo3dUrl: urlFinal, estilo3d: "modelo_personalizado" });
+        setMensaje("Modelo 3D (.glb) cargado correctamente. Haz clic en Guardar ajustes para aplicarlo.");
       } else {
-        actualizar({ imagen3dUrl: prep.url });
-        setMensaje("Imagen asignada al atractivo actualizada correctamente.");
+        actualizar({ imagen3dUrl: urlFinal });
+        setMensaje("Imagen asignada cargada correctamente. Haz clic en Guardar ajustes para aplicarla.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al cargar archivo.");
