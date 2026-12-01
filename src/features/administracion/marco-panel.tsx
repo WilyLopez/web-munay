@@ -90,16 +90,28 @@ async function Marco({
     type ResAccesos = { filas: { estado: string }[] };
     type ResReportes = { reportes: unknown[] };
     type ResDestinos = { id: string; estadoEditorial: string }[];
-    const [resAccesos, resReportes, resDestinos] = await Promise.all([
-      solicitarVisitas<ResAccesos>("/gestion-accesos?estado=pendientes&pagina=1"),
-      solicitarVisitas<ResReportes>("/reportes-resenas?estado=pendientes&pagina=1"),
-      solicitarVisitas<ResDestinos>("/destinos/administracion/resumen"),
-    ]);
+    type ResBeneficiosInd = { porAprobar?: number };
+    const [resAccesos, resReportes, resDestinos, resBeneficios] =
+      await Promise.all([
+        solicitarVisitas<ResAccesos>(
+          "/gestion-accesos?estado=pendientes&pagina=1",
+        ),
+        solicitarVisitas<ResReportes>(
+          "/reportes-resenas?estado=pendientes&pagina=1",
+        ),
+        solicitarVisitas<ResDestinos>("/destinos/administracion/resumen"),
+        solicitarVisitas<ResBeneficiosInd>(
+          "/beneficios/administracion/indicadores",
+        ),
+      ]);
     contadores = {
       accesosPendientes: resAccesos.ok ? (resAccesos.datos.filas?.length ?? 0) : 0,
       reportesPendientes: resReportes.ok ? (resReportes.datos.reportes?.length ?? 0) : 0,
       revisionPendientes: resDestinos.ok
         ? resDestinos.datos.filter((d) => d.estadoEditorial === "en_revision").length
+        : 0,
+      beneficiosPendientes: resBeneficios.ok
+        ? (resBeneficios.datos.porAprobar ?? 0)
         : 0,
     };
   }

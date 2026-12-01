@@ -8,9 +8,10 @@ import { PiePagina } from "@/features/navegacion/pie-pagina";
 import { solicitarVisitas } from "@/features/visitas/api";
 import { BotonActualizarPanel } from "@/features/visitas/boton-actualizar-panel";
 import { CanjearBeneficio, ReciboCanje } from "@/features/beneficios/canje";
-import type {
-  CatalogoBeneficios,
-  ComprobanteCanje,
+import {
+  categoriasBeneficio,
+  type CatalogoBeneficios,
+  type ComprobanteCanje,
 } from "@/features/beneficios/tipos";
 
 type Consulta = {
@@ -132,8 +133,11 @@ async function Contenido({ consulta }: { consulta: Promise<Consulta> }) {
                 className={campo}
               >
                 <option value="">Todos</option>
-                <option value="GASTRONOMIA">Gastronomía</option>
-                <option value="EXPERIENCIAS">Experiencias</option>
+                {Object.entries(categoriasBeneficio).map(([valor, titulo]) => (
+                  <option key={valor} value={valor}>
+                    {titulo}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="grid gap-1 text-sm font-semibold">
@@ -181,9 +185,8 @@ async function Contenido({ consulta }: { consulta: Promise<Consulta> }) {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="rounded-full bg-[#edf4ed] px-3 py-1">
-                      {beneficio.categoria === "GASTRONOMIA"
-                        ? "Gastronomía"
-                        : "Experiencia"}
+                      {categoriasBeneficio[beneficio.categoria] ??
+                        beneficio.categoria}
                     </span>
                     <span className="font-semibold text-[#526a60]">
                       {beneficio.disponibles} disponibles
