@@ -18,6 +18,9 @@ export type ResumenPerfil = {
   favoritos: number;
   fotos: number;
   respuestas: number;
+  canjesVigentes?: number;
+  totalCanjes?: number;
+  miembroDesde?: string | null;
   saldo: number;
   puntosPendientes: number;
   posicion: number | null;
