@@ -89,7 +89,7 @@ function actividades(historial: HistorialPerfilDatos): Actividad[] {
               estado: "Canje de beneficio",
               puntos: fila.puntos,
               detalle: fila.canje.nombre,
-              accion: "Ver comprobante",
+              accion: "Ver comprobante QR",
               enlace: "/beneficios?seccion=canjes",
             },
           ]
@@ -110,8 +110,11 @@ function actividades(historial: HistorialPerfilDatos): Actividad[] {
                     : fila.resena.selfieDeclarada && fila.puntos === 15
                       ? "10 puntos por reseña y 5 por selfie."
                       : "Recompensa por compartir tu visita.",
-                accion: "Ver lugar",
-                enlace: enlaceFicha(fila.resena.destino.slug),
+                accion: fila.tipo === "reversion" ? undefined : "Ver lugar",
+                enlace:
+                  fila.tipo === "reversion"
+                    ? undefined
+                    : enlaceFicha(fila.resena.destino.slug),
               },
             ]
           : [],
@@ -232,22 +235,12 @@ async function FilasHistorial({
                 }
               >
                 {seccion === "fotos" && fila.foto && (
-                  <a
-                    href={fila.foto}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block"
-                  >
-                    <Image
-                      src={fila.foto}
-                      alt={`Tu foto de visita a ${fila.destino.nombre}`}
-                      width={640}
-                      height={480}
-                      unoptimized
-                      className="aspect-[4/3] w-full bg-stone-100 object-contain"
+                  <div className="bg-stone-50 p-3 pb-0">
+                    <FotoAmpliadaResena
+                      url={fila.foto}
+                      descripcion={`Tu foto de visita a ${fila.destino.nombre}`}
                     />
-                    <span className="sr-only">Abrir foto en otra pestaña</span>
-                  </a>
+                  </div>
                 )}
                 <div
                   className={
@@ -286,7 +279,16 @@ async function FilasHistorial({
                       <time dateTime={fila.fecha}>
                         {fecha.format(new Date(fila.fecha))}
                       </time>
-                      <span className="rounded-full bg-[#edf4ed] px-2.5 py-1 font-medium text-[#174238]">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                          fila.estado.includes("Retirada") ||
+                          fila.estado.includes("Reversión")
+                            ? "bg-rose-50 text-rose-900 border border-rose-200"
+                            : fila.estado.includes("Canje")
+                              ? "bg-amber-50 text-amber-900 border border-amber-200"
+                              : "bg-[#edf4ed] text-[#174238]"
+                        }`}
+                      >
                         {fila.estado}
                       </span>
                       {fila.nota !== undefined && (
@@ -410,7 +412,7 @@ export function HistorialPerfil({
   const pagina =
     typeof consulta.pagina === "string" &&
     /^[1-9]\d{0,3}$/.test(consulta.pagina)
-      ? Number(consulta.pagina)
+      ? Math.min(9999, Math.max(1, Number(consulta.pagina)))
       : 1;
   const conteos = {
     visitas: resumen.visitas,

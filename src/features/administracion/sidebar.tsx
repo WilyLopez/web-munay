@@ -14,6 +14,7 @@ export type ContadoresSidebar = {
   accesosPendientes: number;
   reportesPendientes: number;
   revisionPendientes: number;
+  beneficiosPendientes?: number;
 };
 
 function BadgeSidebar({ n }: { n: number }) {
@@ -41,6 +42,7 @@ export function Sidebar({
     "/superadmin/accesos": contadores?.accesosPendientes ?? 0,
     "/superadmin/reportes": contadores?.reportesPendientes ?? 0,
     "/superadmin/destinos": contadores?.revisionPendientes ?? 0,
+    "/superadmin/beneficios": contadores?.beneficiosPendientes ?? 0,
   };
 
   const enlaces: [string, string][] = global

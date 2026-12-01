@@ -8,9 +8,21 @@ export async function actualizarPerfilVisitante(
   datos: FormData,
 ) {
   const entrada = datos.get("nombreCompleto");
-  const nombreCompleto = typeof entrada === "string" ? entrada.trim() : "";
-  if (nombreCompleto.length < 2 || nombreCompleto.length > 120)
-    return { ok: false, mensaje: "Escribe tu nombre de 2 a 120 caracteres." };
+  const nombreCompleto =
+    typeof entrada === "string"
+      ? entrada.trim().replace(/\s+/g, " ")
+      : "";
+  if (
+    nombreCompleto.length < 2 ||
+    nombreCompleto.length > 120 ||
+    !/\p{L}/u.test(nombreCompleto) ||
+    /[\p{C}]/u.test(nombreCompleto)
+  ) {
+    return {
+      ok: false,
+      mensaje: "Escribe un nombre válido entre 2 y 120 caracteres.",
+    };
+  }
   const respuesta = await solicitarVisitas(
     "/autenticacion/sesion/perfil-visitante",
     { nombreCompleto },
@@ -18,5 +30,6 @@ export async function actualizarPerfilVisitante(
   );
   if (!respuesta.ok) return { ok: false, mensaje: respuesta.mensaje };
   revalidatePath("/", "layout");
+  revalidatePath("/mi-perfil");
   return { ok: true, mensaje: "Tu nombre se actualizó correctamente." };
 }
