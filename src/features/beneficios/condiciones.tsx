@@ -8,6 +8,7 @@ export function valorBeneficio(datos: Partial<DetalleBeneficio>) {
     return `${datos.valor} % de descuento`;
   if (datos.tipo === "IMPORTE" && datos.valor)
     return `${moneda.format(datos.valor / 100)} de descuento`;
+  if (datos.tipo === "OBSEQUIO") return "Obsequio o recuerdo incluido";
   return datos.tipo === "ENTRADA" ? "Entrada incluida" : "Experiencia incluida";
 }
 export function CondicionesBeneficio({

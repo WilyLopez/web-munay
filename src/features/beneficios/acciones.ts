@@ -47,6 +47,9 @@ export async function comprobarCanje(codigo: string, confirmar: boolean) {
     local: string;
     condiciones: string;
     venceEn: string;
+    creadoEn?: string;
+    costo?: number;
+    titular?: string | null;
     estado: string;
     puedeEntregar: boolean;
     aviso: string | null;
@@ -56,12 +59,28 @@ export async function comprobarCanje(codigo: string, confirmar: boolean) {
 
 export async function cambiarEstadoBeneficio(
   id: string,
-  accion: "pausar" | "reanudar",
+  accion: "pausar" | "reanudar" | "aprobar" | "rechazar",
   revision: number,
+  motivo?: string,
 ) {
   const resultado = await solicitarVisitas<{ id: string }>(
     `/beneficios/administracion/${encodeURIComponent(id)}/estado`,
-    { accion, revision },
+    { accion, revision, ...(motivo ? { motivo } : {}) },
+  );
+  if (resultado.ok) actualizar();
+  return resultado;
+}
+
+export async function ajustarCuposBeneficio(
+  id: string,
+  disponibles: number,
+  revision: number,
+  venceEn?: string,
+) {
+  const resultado = await solicitarVisitas<{ id: string }>(
+    `/beneficios/administracion/${encodeURIComponent(id)}/cupos`,
+    { disponibles, revision, ...(venceEn ? { venceEn } : {}) },
+    { metodo: "PUT" },
   );
   if (resultado.ok) actualizar();
   return resultado;

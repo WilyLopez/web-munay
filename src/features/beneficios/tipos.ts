@@ -13,7 +13,7 @@ export type Beneficio = {
   revision: number;
   estado: string;
   estadoVista: string;
-  tipo: "PORCENTAJE" | "IMPORTE" | "ENTRADA" | "EXPERIENCIA";
+  tipo: "PORCENTAJE" | "IMPORTE" | "ENTRADA" | "EXPERIENCIA" | "OBSEQUIO";
   valor: number | null;
   iniciaEn: string;
   limitePorPersona: number | null;
@@ -27,6 +27,9 @@ export type Beneficio = {
   aprobadoRevision: number | null;
   venceEn: string;
   actualizadoEn: string;
+  totalCanjes?: number;
+  canjesEntregados?: number;
+  motivoRechazo?: string | null;
   destino: { id: string; nombre: string; slug: string };
 };
 export type CatalogoBeneficios = {
@@ -66,11 +69,19 @@ export type DetalleBeneficio = Pick<
   | "reservaPrevia"
   | "acumulable"
 >;
+export const categoriasBeneficio: Record<string, string> = {
+  EXPERIENCIAS: "Experiencias",
+  GASTRONOMIA: "Gastronomía",
+  RECUERDOS: "Recuerdos y fotografías",
+  ENTRADAS: "Entradas y accesos",
+};
+
 export const estadosBeneficio: Record<string, string> = {
   borrador: "Borrador",
   pendiente: "Pendiente de aprobación",
   publicado: "Publicado",
   pausado: "Pausado",
+  rechazado: "Rechazado",
   agotado: "Agotado",
   vencido: "Vencido",
   programado: "Programado",
