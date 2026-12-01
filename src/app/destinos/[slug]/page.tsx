@@ -24,6 +24,10 @@ import { ErrorDestinos } from "@/features/destinos/error-destinos";
 import { EsqueletoFicha } from "@/features/destinos/esqueletos";
 import { MapaFicha } from "@/features/destinos/mapa-ficha";
 import {
+  BeneficiosDestino,
+  type BeneficioPublico,
+} from "@/features/beneficios/beneficios-destino";
+import {
   AvisoDestino,
   ContactoDestino,
   DatosVisitaDestino,
@@ -55,12 +59,16 @@ async function ContenidoFicha({ params, searchParams }: Props) {
       : "/destinos";
   const ruta = enlaceFicha(slug);
   let respuesta: Response | undefined;
+  let respuestaBeneficios: Response | undefined;
 
   try {
     const supabase = await crearSupabaseServidor();
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
-    respuesta = await solicitarDestinos(token, ruta);
+    [respuesta, respuestaBeneficios] = await Promise.all([
+      solicitarDestinos(token, ruta),
+      solicitarDestinos(undefined, `/beneficios/publicos/${encodeURIComponent(slug)}`),
+    ]);
     if (respuesta.status === 401 && token)
       respuesta = await solicitarDestinos(undefined, ruta);
   } catch {
@@ -75,6 +83,10 @@ async function ContenidoFicha({ params, searchParams }: Props) {
   }
 
   const { destino, tieneSesion } = (await respuesta.json()) as FichaDestino;
+  const beneficios = respuestaBeneficios?.ok
+    ? ((await respuestaBeneficios.json()) as { beneficios: BeneficioPublico[] })
+        .beneficios
+    : [];
   const informacion = destino.informacion ?? {};
   const tieneHistoria = Boolean(
     informacion.historia ||
@@ -157,6 +169,7 @@ async function ContenidoFicha({ params, searchParams }: Props) {
           ["#planifica", "Planea tu visita"],
           ["#como-llegar", "Cómo llegar"],
           ...(tieneHistoria ? [["#historia", "Historia y atractivos"]] : []),
+          ...(beneficios.length ? [["#beneficios", "Beneficios"]] : []),
           ["#resenas-del-destino", "Reseñas"],
         ].map(([href, texto]) => (
           <a
@@ -244,6 +257,7 @@ async function ContenidoFicha({ params, searchParams }: Props) {
         <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
           <HistoriaDestino informacion={informacion} />
           <DetalleVisitaDestino informacion={informacion} />
+          <BeneficiosDestino beneficios={beneficios} slug={slug} />
           <section
             id="como-llegar"
             tabIndex={-1}
