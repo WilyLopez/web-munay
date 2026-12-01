@@ -85,6 +85,15 @@ export const gruposInformacion = [
       ["avisoHasta", "Fecha de fin", 10, "date"],
     ],
   ],
+  [
+    "Experiencia 3D y Tótem Digital",
+    [
+      ["modelo3dUrl", "Modelo 3D oficial (.glb)", 1000, "url"],
+      ["estilo3d", "Estilo 3D predeterminado", 40],
+      ["color3d", "Color temático 3D", 30],
+      ["estrategia3d", "Estrategia de rotación del QR 3D", 40],
+    ],
+  ],
 ] as const;
 
 export const opcionesInformacion = {

@@ -17,6 +17,7 @@ import {
   SelectorPeriodoRapido,
   BotonCopiarEnlaceQr,
 } from "@/features/administracion/controles-estadisticas";
+import { Icono } from "@/features/ui/iconos";
 
 type Consulta = {
   destino?: string;
@@ -487,18 +488,18 @@ async function ResultadosEstadisticas({
             <span className="font-semibold text-[#174238]">
               {calificacionTexto}
             </span>
-            <div className="flex text-amber-500">
+            <div className="flex items-center gap-0.5 text-amber-500">
               {[1, 2, 3, 4, 5].map((i) => (
-                <span
+                <Icono
                   key={i}
-                  className={`text-xs ${
+                  nombre="star-filled"
+                  tamano={13}
+                  className={
                     datos.promedio !== null && i <= Math.round(datos.promedio)
                       ? "text-amber-500"
                       : "text-stone-300"
-                  }`}
-                >
-                  ★
-                </span>
+                  }
+                />
               ))}
             </div>
           </div>

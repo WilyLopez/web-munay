@@ -1,6 +1,9 @@
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
-import { crearSupabaseServidor } from "@/features/autenticacion/supabase/servidor";
+import {
+  crearSupabaseServidor,
+  obtenerTokenServidor,
+} from "@/features/autenticacion/supabase/servidor";
 import { solicitarDestinos } from "@/features/destinos/api";
 import type { Catalogo } from "@/features/destinos/catalogo";
 import { BarraNavegacion, type DestinoBusqueda } from "./barra-navegacion";
@@ -20,9 +23,7 @@ export const cargarCatalogo = cache(async (): Promise<Catalogo | null> => {
   await connection();
 
   try {
-    const supabase = await crearSupabaseServidor();
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
+    const token = await obtenerTokenServidor();
     let respuesta = await solicitarDestinos(token);
     if (token && respuesta.status === 401)
       respuesta = await solicitarDestinos();

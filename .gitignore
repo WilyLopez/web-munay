@@ -35,6 +35,13 @@ yarn-error.log*
 .env.*
 !.env.example
 
+# agent
+.agent/
+.agent
+
+# uploads locales 3d
+.munay-3d-uploads/
+
 # vercel
 .vercel
 

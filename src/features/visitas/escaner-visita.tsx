@@ -9,10 +9,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { IScannerControls } from "@zxing/browser";
 import { enlaceFicha } from "@/features/destinos/catalogo";
 import { prepararVisita, verificarVisita } from "./acciones";
-import { mensajeErrorCamara, solicitarCamaraVisita } from "./camara-visita";
+import {
+  mensajeErrorCamara,
+  reproducirSonidoExitoEscaneo,
+  solicitarCamaraVisita,
+} from "./camara-visita";
 import {
   ingresoParaVisita,
   leerCodigoQr,
+  resolverLecturaQrCamara,
   rutaEscanerVisita,
 } from "./enlace-qr";
 import {
@@ -22,6 +27,7 @@ import {
 } from "./tipos";
 import { obtenerUbicacion } from "./ubicacion-visita";
 import { AvisoFueraRadio } from "./aviso-fuera-radio";
+import { Icono } from "@/features/ui/iconos";
 
 type ResultadoEscaneo =
   { modo: "real"; datos: Verificacion } | { modo: "demo"; fecha: string };
@@ -62,6 +68,9 @@ export function EscanerVisita({
     distanciaMetros: number;
     radioMetros: number;
   }>();
+  const [modoCamara, cambiarModoCamara] = useState<"environment" | "user">(
+    "environment",
+  );
   const [preparacion, cambiarPreparacion] =
     useState<Extract<PreparacionVisita, { estado: "ubicacion" }>>();
 
@@ -110,20 +119,45 @@ export function EscanerVisita({
   const comprobarQr = useCallback(
     async (valor: string) => {
       cambiarRequiereNuevoQr(false);
-      const codigo = leerCodigoQr(valor, window.location.origin);
-      if (!codigo) {
-        cambiarEstado("listo");
-        cambiarMensaje(
-          "Este código no es un QR de visita de Munay. Escanea el que muestra el encargado.",
-        );
-        return;
-      }
       const intento = ++generacion.current;
       cambiarEstado("comprobando");
       cambiarMensaje("");
       cambiarCodigoPendiente("");
+
+      let codigo: string | null = null;
+      let destinoUsado = destino;
+
+      const resLectura = await resolverLecturaQrCamara(valor);
+      if (resLectura.tipo === "codigo") {
+        codigo = resLectura.codigo;
+        if (resLectura.destino && !destinoUsado) {
+          destinoUsado = resLectura.destino;
+        }
+      } else if (resLectura.tipo === "destino") {
+        cambiarEstado("listo");
+        cambiarMensaje(
+          `Destino detectado: ${resLectura.destino}. Escanea ahora el código QR de visita que muestra el encargado.`,
+        );
+        return;
+      } else if (resLectura.tipo === "scan_3d") {
+        cambiarEstado("listo");
+        cambiarMensaje(
+          "Código 3D-QR detectado. Comprueba tu conexión con el servidor para validar la visita.",
+        );
+        return;
+      } else {
+        cambiarEstado("listo");
+        cambiarMensaje(
+          resLectura.mensaje ||
+            "Este código no es un QR de visita de Munay. Escanea el que muestra el encargado.",
+        );
+        return;
+      }
+
+      reproducirSonidoExitoEscaneo();
+
       try {
-        const respuesta = await prepararVisita(codigo, destino);
+        const respuesta = await prepararVisita(codigo, destinoUsado);
         if (intento !== generacion.current) return;
         if (respuesta.ok) {
           if (respuesta.datos.estado === "verificada") {
@@ -136,7 +170,7 @@ export function EscanerVisita({
           cambiarMensaje(respuesta.mensaje);
           cambiarRequiereNuevoQr([409, 410].includes(respuesta.estado));
           if (respuesta.estado === 401)
-            cambiarEnlaceIngreso(ingresoParaVisita(destino, codigo));
+            cambiarEnlaceIngreso(ingresoParaVisita(destinoUsado, codigo));
           if (respuesta.estado === 0 || respuesta.estado >= 500)
             cambiarCodigoPendiente(codigo);
         }
@@ -211,13 +245,15 @@ export function EscanerVisita({
     cambiarEstado("listo");
   }
 
-  async function activar() {
+  async function activar(modo = modoCamara) {
     const intento = ++generacion.current;
     cambiarEstado("solicitando-camara");
     cambiarMensaje("");
     cambiarCodigoPendiente("");
     try {
-      const camara = await solicitarCamaraVisita(navigator.mediaDevices);
+      const camara = await solicitarCamaraVisita(navigator.mediaDevices, {
+        modo,
+      });
       if (intento !== generacion.current) {
         camara.getTracks().forEach((pista) => pista.stop());
         return;
@@ -576,18 +612,38 @@ export function EscanerVisita({
       ) : estado === "activo" ||
         estado === "iniciando" ||
         estado === "solicitando-camara" ? (
-        <button
-          type="button"
-          className="inline-flex min-h-12 items-center font-semibold underline hover:text-[#0b6b52]"
-          onClick={() => {
-            detener();
-            cambiarEstado("listo");
-          }}
-        >
-          {estado === "activo"
-            ? "Desactivar cámara"
-            : "Cancelar apertura de cámara"}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center font-semibold underline hover:text-[#0b6b52]"
+            onClick={() => {
+              detener();
+              cambiarEstado("listo");
+            }}
+          >
+            {estado === "activo"
+              ? "Desactivar cámara"
+              : "Cancelar apertura de cámara"}
+          </button>
+          {estado === "activo" && (
+            <button
+              type="button"
+              onClick={() => {
+                const nuevoModo =
+                  modoCamara === "environment" ? "user" : "environment";
+                cambiarModoCamara(nuevoModo);
+                detener();
+                setTimeout(() => void activar(nuevoModo), 120);
+              }}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 active:scale-95 transition-all"
+            >
+              <Icono nombre="refresh" tamano={14} />
+              <span>
+                Cámara {modoCamara === "environment" ? "frontal" : "trasera"}
+              </span>
+            </button>
+          )}
+        </div>
       ) : (
         <button
           type="button"

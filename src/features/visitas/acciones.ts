@@ -58,9 +58,12 @@ export async function consultarHistorial(slug: string, pagina: number) {
   );
 }
 
-export async function consultarPantallaPublica(slug: string) {
+export async function consultarPantallaPublica(slug: string, codigoId?: string) {
+  const ruta = codigoId
+    ? `/visitas/pantalla/${encodeURIComponent(slug)}?codigoId=${encodeURIComponent(codigoId)}`
+    : `/visitas/pantalla/${encodeURIComponent(slug)}`;
   return solicitarVisitas<Omit<PantallaVisitas, "recientes" | "totalHoy">>(
-    `/visitas/pantalla/${encodeURIComponent(slug)}`,
+    ruta,
     undefined,
     { publica: true },
   );

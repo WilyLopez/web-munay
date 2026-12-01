@@ -41,10 +41,16 @@ export function ReciboCanje({ canje }: { canje: ComprobanteCanje }) {
     };
   }, [canje.codigo]);
   return (
-    <article className="space-y-4 rounded-2xl border border-[#c7d7cb] bg-white p-5 text-[#14382e]">
+    <article className="overflow-hidden rounded-2xl border border-[#c7d7cb] bg-white text-[#14382e] shadow-[0_1px_0_rgba(20,56,46,0.04)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold">{canje.nombre}</h3>
-        <span className="rounded-full bg-[#edf4ed] px-3 py-1 text-xs font-semibold">
+        <div className="p-5 pb-0">
+          <p className="text-xs font-semibold text-[#526a60]">Comprobante personal</p>
+          <h3 className="mt-1 font-serif text-2xl leading-tight">{canje.nombre}</h3>
+          <p className="mt-2 text-sm text-[#526a60]">
+            {canje.local} · {canje.destino.nombre}
+          </p>
+        </div>
+        <span className="mr-5 mt-5 rounded-full bg-[#edf4ed] px-3 py-1 text-xs font-semibold">
           {canje.estado === "disponible"
             ? "Listo para usar"
             : canje.estado === "usado"
@@ -52,10 +58,7 @@ export function ReciboCanje({ canje }: { canje: ComprobanteCanje }) {
               : "Vencido"}
         </span>
       </div>
-      <p className="text-sm text-[#526a60]">
-        {canje.local} · {canje.destino.nombre}
-      </p>
-      <div className="rounded-xl bg-[#f3f6ef] p-4 text-sm">
+      <div className="m-5 rounded-xl bg-[#f3f6ef] p-4 text-sm">
         <p>
           Canjeado por <strong>{canje.costo} puntos</strong>
         </p>
@@ -66,9 +69,11 @@ export function ReciboCanje({ canje }: { canje: ComprobanteCanje }) {
           Vigencia hasta {fecha.format(new Date(canje.venceEn))}
         </p>
       </div>
-      {canje.detalle && <CondicionesBeneficio datos={canje.detalle} />}
-      <details open={canje.estado === "disponible"}>
-        <summary className="cursor-pointer py-2 text-sm font-semibold">
+      {canje.detalle && (
+        <div className="mx-5"> <CondicionesBeneficio datos={canje.detalle} /> </div>
+      )}
+      <details className="mx-5" open={canje.estado === "disponible"}>
+        <summary className="cursor-pointer py-2 text-sm font-semibold underline-offset-4 hover:underline">
           Ver código y comprobante QR
         </summary>
         <div className="mt-3 grid justify-items-center gap-3 rounded-xl border border-[#dce3da] p-4">
@@ -107,10 +112,11 @@ export function ReciboCanje({ canje }: { canje: ComprobanteCanje }) {
           </button>
         </div>
       </details>
-      <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">
+      <p className="mx-5 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">
         {canje.condiciones}
       </p>
-      <p className="text-xs text-[#526a60]">
+      <div className="mt-5 border-t border-[#dce3da] bg-[#fbfcf9] px-5 py-4">
+      <p className="text-xs leading-relaxed text-[#526a60]">
         Horario: {canje.horario}. Presenta este comprobante al encargado. Es
         personal y solo se valida una vez. No compartas el código.
       </p>
@@ -119,6 +125,7 @@ export function ReciboCanje({ canje }: { canje: ComprobanteCanje }) {
           {mensaje}
         </p>
       )}
+      </div>
     </article>
   );
 }
@@ -199,6 +206,26 @@ export function CanjearBeneficio({
           if (pendiente) evento.preventDefault();
         }}
       >
+        {!recibo && (
+          <ol className="mb-5 flex items-center gap-2 text-xs font-semibold" aria-label="Progreso del canje">
+            {[
+              ["detalle", "1", "Revisa"],
+              ["confirmar", "2", "Confirma"],
+              ["recibo", "3", "Listo"],
+            ].map(([identificador, numero, texto]) => {
+              const activo = paso === identificador || (paso === "confirmar" && identificador === "detalle");
+              return (
+                <li key={identificador} className="flex items-center gap-2">
+                  <span className={`grid size-6 place-items-center rounded-full ${activo ? "bg-[#174238] text-white" : "bg-[#e6eee6] text-[#526a60]"}`}>
+                    {numero}
+                  </span>
+                  <span className={activo ? "text-[#174238]" : "text-[#526a60]"}>{texto}</span>
+                  {identificador !== "recibo" && <span aria-hidden="true" className="h-px w-3 bg-[#c7d7cb]" />}
+                </li>
+              );
+            })}
+          </ol>
+        )}
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2
             id={`beneficio-${beneficio.id}`}
@@ -234,6 +261,11 @@ export function CanjearBeneficio({
             <p className="text-sm font-semibold">
               {beneficio.local} · Oferta aprobada en Munay
             </p>
+            {paso === "detalle" && (
+              <p className="rounded-xl bg-[#eef5ee] px-4 py-3 text-sm leading-relaxed text-[#40594f]">
+                Revisa el beneficio antes de usar tus puntos. Nada se descontará hasta el siguiente paso.
+              </p>
+            )}
             <p className="text-sm text-[#526a60]">{beneficio.destino.nombre}</p>
             <p className="whitespace-pre-wrap text-sm leading-relaxed">
               {beneficio.condiciones}
@@ -280,7 +312,7 @@ export function CanjearBeneficio({
                 className={`${boton} bg-[#174238] text-white hover:bg-[#23574a]`}
                 onClick={() => cambiarPaso("confirmar")}
               >
-                Canjear por {beneficio.costo} puntos
+                Revisar canje por {beneficio.costo} puntos
               </button>
             ) : (
               <>
@@ -296,7 +328,9 @@ export function CanjearBeneficio({
                     className={`${boton} bg-[#174238] text-white hover:bg-[#23574a]`}
                     onClick={canjear}
                   >
-                    {pendiente ? "Confirmando…" : "Confirmar canje"}
+                    {pendiente
+                      ? "Confirmando…"
+                      : `Confirmar y usar ${beneficio.costo} puntos`}
                   </button>
                   <button
                     type="button"

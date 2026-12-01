@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { enlaceFicha } from "@/features/destinos/catalogo";
 import { resolverUrlApi } from "@/lib/api-url";
 import type { ListadoResenas } from "@/features/resenas/tipos";
+import { Icono } from "@/features/ui/iconos";
 
 async function obtenerOpiniones() {
   try {
@@ -42,8 +43,9 @@ export async function OpinionesPortada() {
             className="w-[82vw] shrink-0 snap-start sm:w-auto sm:shrink min-w-0 space-y-3 rounded-2xl border border-[#dedacf] bg-[#fffdf6] p-5 shadow-xs"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="font-semibold text-[#8d402d]">
-                <span aria-hidden="true">★ </span>{calificacion} de 5
+              <span className="inline-flex items-center gap-1 font-semibold text-[#8d402d]">
+                <Icono nombre="star-filled" tamano={14} className="text-amber-600" />
+                <span>{calificacion} de 5</span>
               </span>
               {verificada && <span className="rounded-full bg-[#e8eee6] px-2.5 py-1 text-xs font-semibold">Visita verificada</span>}
             </div>

@@ -26,12 +26,148 @@ export function generarEnlaceQr(valor: string, origen: string) {
   return ruta ? new URL(ruta, origen).href : valor;
 }
 
-export function leerCodigoQr(valor: string, origen: string) {
-  if (codigoVisita.test(valor)) return valor;
-  const url = URL.canParse(valor) ? new URL(valor) : null;
-  return url?.origin === origen && url.pathname === "/verificar-visita"
-    ? codigoQrVisita(url.searchParams.get("codigo") ?? undefined)
-    : null;
+/**
+ * Lectura flexible e infalible de códigos QR de Munay
+ * Soporta formato canónico "munay:visita:<uuid>", UUIDs puros,
+ * y URLs completas o relativas en cualquier host, puerto o dominio.
+ */
+export function leerCodigoQr(valor: string, _origen?: string): string | null {
+  if (!valor) return null;
+  const texto = valor.trim();
+
+  // 1. Formato canónico munay:visita:<uuid>
+  if (codigoVisita.test(texto)) return texto;
+
+  // 2. UUID puro sin prefijo
+  if (identificador.test(texto)) return `munay:visita:${texto}`;
+
+  // 3. URLs completas o relativas
+  try {
+    const url = URL.canParse(texto)
+      ? new URL(texto)
+      : URL.canParse(texto, "http://localhost")
+        ? new URL(texto, "http://localhost")
+        : null;
+
+    if (url) {
+      // Caso ruta /verificar-visita con ?codigo=...
+      if (
+        url.pathname === "/verificar-visita" ||
+        url.pathname.endsWith("/verificar-visita")
+      ) {
+        const codigoParam = url.searchParams.get("codigo");
+        if (codigoParam) {
+          if (codigoVisita.test(codigoParam)) return codigoParam;
+          if (identificador.test(codigoParam))
+            return `munay:visita:${codigoParam}`;
+        }
+      }
+
+      // Parámetro código genérico
+      const codigoGenerico =
+        url.searchParams.get("codigo") || url.searchParams.get("code");
+      if (codigoGenerico && identificador.test(codigoGenerico)) {
+        return `munay:visita:${codigoGenerico}`;
+      }
+    }
+  } catch {
+    // URL no parseable
+  }
+
+  return null;
+}
+
+export type ResultadoLecturaQr =
+  | { tipo: "codigo"; codigo: string; destino?: string }
+  | { tipo: "destino"; destino: string }
+  | { tipo: "scan_3d"; urlScan: string; destino?: string }
+  | { tipo: "invalido"; mensaje: string };
+
+/**
+ * Resuelve asíncronamente una lectura de cámara que pueda provenir
+ * de Munay directo, de una URL externa o de la API 3D-QR (/scan/...).
+ */
+export async function resolverLecturaQrCamara(
+  valor: string
+): Promise<ResultadoLecturaQr> {
+  const codigo = leerCodigoQr(valor);
+  if (codigo) {
+    let destinoExtraido: string | undefined;
+    try {
+      if (URL.canParse(valor)) {
+        const url = new URL(valor);
+        const d = url.searchParams.get("destino");
+        if (d && slugDestino.test(d)) destinoExtraido = d;
+      }
+    } catch {
+      // Ignorar
+    }
+    return { tipo: "codigo", codigo, destino: destinoExtraido };
+  }
+
+  const texto = valor.trim();
+
+  // Enlace de escaneo de la API 3D-QR (/scan/:qrId...)
+  if (texto.includes("/scan/")) {
+    try {
+      const res = await fetch(texto, {
+        method: "GET",
+        headers: { Accept: "application/json, text/html" },
+        cache: "no-store",
+      });
+
+      const urlFinal = res.url;
+      const codigoRedirigido = leerCodigoQr(urlFinal);
+      if (codigoRedirigido) {
+        let destino: string | undefined;
+        try {
+          const u = new URL(urlFinal);
+          const d = u.searchParams.get("destino");
+          if (d && slugDestino.test(d)) destino = d;
+        } catch {
+          // Ignorar
+        }
+        return { tipo: "codigo", codigo: codigoRedirigido, destino };
+      }
+
+      const textoHtml = await res.text();
+      if (
+        textoHtml.includes("Expirado") ||
+        textoHtml.includes("Ya Utilizado") ||
+        textoHtml.includes("hourglass")
+      ) {
+        return {
+          tipo: "invalido",
+          mensaje:
+            "Este código QR desechable ya fue escaneado o ha expirado. Observa la pantalla para ver el código nuevo.",
+        };
+      }
+    } catch {
+      return {
+        tipo: "scan_3d",
+        urlScan: texto,
+      };
+    }
+  }
+
+  // URL con destino pero sin código
+  try {
+    if (URL.canParse(texto)) {
+      const u = new URL(texto);
+      const d = u.searchParams.get("destino");
+      if (d && slugDestino.test(d)) {
+        return { tipo: "destino", destino: d };
+      }
+    }
+  } catch {
+    // Ignorar
+  }
+
+  return {
+    tipo: "invalido",
+    mensaje:
+      "Este código no es un QR de visita de Munay. Escanea el que muestra el encargado.",
+  };
 }
 
 export function regresoQrVisita(valor: string) {

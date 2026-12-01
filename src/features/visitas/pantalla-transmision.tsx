@@ -1,14 +1,18 @@
 "use client";
 
-import Image from "next/image";
-
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import QRCode from "qrcode";
+import { Icono } from "@/features/ui/iconos";
 import { consultarPantallaPublica } from "./acciones";
 import { generarEnlaceQr } from "./enlace-qr";
 import { useReintentoAlVencer } from "./usar-reintento-al-vencer";
 import { type DestinoVisita, type PantallaVisitas } from "./tipos";
+import { VisorQr3D } from "./visor-qr-3d";
+import {
+  normalizarViewerConfig,
+  resolverFondoVisitantes3D,
+  type ViewerConfig3D,
+} from "./config-visor-3d";
+import type { ConfiguracionQr3DLocal } from "./panel-config-qr3d";
 
 type DatosPantalla = Omit<PantallaVisitas, "recientes" | "totalHoy">;
 
@@ -17,24 +21,148 @@ type EstadoPantalla = { datos: DatosPantalla; venceLocal: number };
 export function PantallaTransmision({
   destinos,
   destinoInicial,
+  datosIniciales,
+  fondoInicial,
 }: {
   destinos: DestinoVisita[];
   destinoInicial: string;
+  datosIniciales?: DatosPantalla;
+  fondoInicial?: string;
 }) {
-  const [slugActual, setSlugActual] = useState(destinoInicial);
-  const [pantalla, setPantalla] = useState<EstadoPantalla>();
+  const slugActual = destinoInicial;
+  const [pantalla, setPantalla] = useState<EstadoPantalla | undefined>(() => {
+    if (!datosIniciales) return undefined;
+    return {
+      datos: datosIniciales,
+      venceLocal:
+        Date.now() +
+        Date.parse(datosIniciales.codigo.venceEn) -
+        Date.parse(datosIniciales.horaServidor),
+    };
+  });
   const [ahora, setAhora] = useState(0);
   const [error, setError] = useState("");
   const [sincronizando, setSincronizando] = useState(false);
-  const [estadoCopia, cambiarEstadoCopia] = useState("");
-  const [pantallaCompleta, setPantallaCompleta] = useState(false);
+  const [origen, setOrigen] = useState("");
+  const [animandoCambio, setAnimandoCambio] = useState(false);
+  const [notificacionEscaneo, setNotificacionEscaneo] = useState<string | null>(
+    null,
+  );
+  const [config3dLocal, setConfig3dLocal] = useState<
+    Partial<ConfiguracionQr3DLocal>
+  >({});
 
-  const lienzoRef = useRef<HTMLCanvasElement>(null);
+  const codigoIdPrevioRef = useRef<string | undefined>(
+    datosIniciales?.codigo.id,
+  );
+  const temporizadorNotifRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const solicitudRef = useRef(false);
   const versionConexion = useRef(0);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const id = window.setTimeout(() => {
+      setOrigen(window.location.origin);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    function cargarConfigLocal() {
+      try {
+        const guardado = localStorage.getItem(`munay_config_qr3d_${slugActual}`);
+        if (guardado) {
+          setConfig3dLocal(
+            JSON.parse(guardado) as Partial<ConfiguracionQr3DLocal>,
+          );
+        } else {
+          setConfig3dLocal({});
+        }
+      } catch {
+        // ignore
+      }
+    }
+    const id = window.setTimeout(cargarConfigLocal, 0);
+    window.addEventListener("storage", cargarConfigLocal);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener("storage", cargarConfigLocal);
+    };
+  }, [slugActual]);
+
   const destinoSeleccionado =
     destinos.find((d) => d.slug === slugActual) ?? destinos[0];
+
+  const infoDestino = (pantalla?.datos.destino.informacion ??
+    destinoSeleccionado?.informacion) as
+    | Record<string, unknown>
+    | null
+    | undefined;
+
+  const titulo3dMostrado =
+    (typeof infoDestino?.tituloQr3d === "string" && infoDestino.tituloQr3d) ||
+    config3dLocal.tituloQr3d ||
+    destinoSeleccionado?.nombre ||
+    "";
+
+  const modeloGlb3d =
+    (typeof infoDestino?.modelo3dUrl === "string" && infoDestino.modelo3dUrl) ||
+    config3dLocal.modelo3dUrl ||
+    (!infoDestino?.sinMaqueta3d &&
+    (slugActual.toLowerCase().includes("sipan") ||
+      slugActual.toLowerCase().includes("tumbas"))
+      ? "/modelos3d/museo_sipan.glb"
+      : null);
+
+  const imagen3dMostrada =
+    (typeof infoDestino?.imagen3dUrl === "string" && infoDestino.imagen3dUrl) ||
+    config3dLocal.imagen3dUrl ||
+    pantalla?.datos.destino.imagenUrl ||
+    destinoSeleccionado?.imagenUrl ||
+    null;
+
+  const color3dMostrado =
+    (typeof infoDestino?.color3d === "string" && infoDestino.color3d) ||
+    config3dLocal.color3d ||
+    "#14312b";
+
+  const qrId3dMostrado =
+    (typeof infoDestino?.qrId3d === "string" && infoDestino.qrId3d) ||
+    config3dLocal.qrId3d ||
+    null;
+
+  const viewerConfigDestino = normalizarViewerConfig(
+    (infoDestino?.viewerConfig3d as Partial<ViewerConfig3D> | undefined) ??
+      config3dLocal.viewerConfig,
+    {
+      luzPreset:
+        typeof infoDestino?.luzPreset === "string"
+          ? infoDestino.luzPreset
+          : undefined,
+      sunAzimuth:
+        typeof infoDestino?.sunAzimuth === "number"
+          ? infoDestino.sunAzimuth
+          : undefined,
+      sunElevation:
+        typeof infoDestino?.sunElevation === "number"
+          ? infoDestino.sunElevation
+          : undefined,
+      sunIntensity:
+        typeof infoDestino?.sunIntensity === "number"
+          ? infoDestino.sunIntensity
+          : undefined,
+      ambientIntensity:
+        typeof infoDestino?.ambientIntensity === "number"
+          ? infoDestino.ambientIntensity
+          : undefined,
+      exposure:
+        typeof infoDestino?.exposure === "number"
+          ? infoDestino.exposure
+          : undefined,
+    },
+  );
 
   const sincronizar = useCallback(
     async function consultar() {
@@ -42,7 +170,7 @@ export function PantallaTransmision({
       solicitudRef.current = true;
       const version = versionConexion.current;
       setSincronizando(true);
-      const inicio = performance.now();
+      const inicio = Date.now();
 
       try {
         const respuesta = await consultarPantallaPublica(slugActual);
@@ -54,7 +182,39 @@ export function PantallaTransmision({
         }
 
         const datos = respuesta.datos;
-        const instante = performance.now();
+        const nuevoCodigoId = datos.codigo.id;
+
+        if (
+          codigoIdPrevioRef.current &&
+          codigoIdPrevioRef.current !== nuevoCodigoId
+        ) {
+          setAnimandoCambio(true);
+          setNotificacionEscaneo(
+            "¡QR escaneado! Preparando nuevo código para el siguiente visitante…",
+          );
+
+          if (temporizadorNotifRef.current) {
+            clearTimeout(temporizadorNotifRef.current);
+          }
+
+          setTimeout(() => {
+            setNotificacionEscaneo(
+              "¡Nuevo código listo! Escanea para verificar tu visita.",
+            );
+          }, 800);
+
+          setTimeout(() => {
+            setAnimandoCambio(false);
+          }, 1800);
+
+          temporizadorNotifRef.current = setTimeout(() => {
+            setNotificacionEscaneo(null);
+          }, 4500);
+        }
+
+        codigoIdPrevioRef.current = nuevoCodigoId;
+
+        const instante = Date.now();
         setAhora(instante);
         setPantalla({
           datos,
@@ -64,7 +224,6 @@ export function PantallaTransmision({
             Date.parse(datos.horaServidor),
         });
         setError("");
-
       } catch {
         if (version !== versionConexion.current) return;
         setPantalla(undefined);
@@ -77,36 +236,18 @@ export function PantallaTransmision({
     [slugActual],
   );
 
-  function cambiarDestino(nuevoSlug: string) {
-    if (nuevoSlug === slugActual) return;
-    versionConexion.current++;
-    setPantalla(undefined);
-    setError("");
-    setSlugActual(nuevoSlug);
-  }
-
-  const codigo = pantalla?.datos.codigo;
+  const venceLocal = pantalla?.venceLocal;
+  const venceLocalRef = useRef<number | undefined>(venceLocal);
   useEffect(() => {
-    if (!codigo || !lienzoRef.current) return;
-    const canvas = lienzoRef.current;
-    const urlVisita = generarEnlaceQr(codigo.valor, window.location.origin);
-
-    void QRCode.toCanvas(canvas, urlVisita, {
-      width: 360,
-      margin: 3,
-      errorCorrectionLevel: "H",
-      color: {
-        dark: "#14312b",
-        light: "#ffffff",
-      },
-    }).catch(() => {
-      setError("Error al renderizar el código QR.");
-    });
-  }, [codigo]);
+    venceLocalRef.current = venceLocal;
+  }, [venceLocal]);
 
   useEffect(() => {
     function actualizar() {
-      setAhora(performance.now());
+      const refVence = venceLocalRef.current;
+      if (refVence !== undefined && Date.now() >= refVence) {
+        setAhora(Date.now());
+      }
       if (!document.hidden) void sincronizar();
     }
     function desconectar() {
@@ -115,18 +256,18 @@ export function PantallaTransmision({
       setError("Sin conexión a internet.");
     }
 
-    const reloj = window.setInterval(() => setAhora(performance.now()), 250);
-    const intervalo = window.setInterval(actualizar, 2000);
+    const intervalo = window.setInterval(actualizar, 1200);
+    const inicial = window.setTimeout(() => {
+      if (navigator.onLine) actualizar();
+      else desconectar();
+    }, 0);
 
     window.addEventListener("offline", desconectar);
     window.addEventListener("online", actualizar);
     document.addEventListener("visibilitychange", actualizar);
 
-    if (navigator.onLine) actualizar();
-    else desconectar();
-
     return () => {
-      window.clearInterval(reloj);
+      window.clearTimeout(inicial);
       window.clearInterval(intervalo);
       window.removeEventListener("offline", desconectar);
       window.removeEventListener("online", actualizar);
@@ -134,199 +275,159 @@ export function PantallaTransmision({
     };
   }, [sincronizar]);
 
-  const venceLocal = pantalla?.venceLocal;
   useEffect(() => {
     if (venceLocal === undefined) return;
-    const demora = venceLocal - performance.now();
+    const demora = venceLocal - Date.now();
     if (demora <= 0) return;
     const renovar = window.setTimeout(() => {
-      setAhora(performance.now());
+      setAhora(Date.now());
       if (!document.hidden) void sincronizar();
     }, Math.ceil(demora));
     return () => window.clearTimeout(renovar);
   }, [venceLocal, sincronizar]);
 
-  useEffect(() => {
-    function actualizarPantallaCompleta() {
-      setPantallaCompleta(Boolean(document.fullscreenElement));
-    }
-    document.addEventListener("fullscreenchange", actualizarPantallaCompleta);
-    return () => document.removeEventListener("fullscreenchange", actualizarPantallaCompleta);
-  }, []);
-
-  function alternarPantallaCompleta() {
-    if (!document.fullscreenEnabled) return;
-    if (!document.fullscreenElement) {
-      void document.documentElement
-        .requestFullscreen?.()
-        .catch(() => {});
-    } else {
-      void document
-        .exitFullscreen()
-        .catch(() => {});
-    }
-  }
-
-  async function copiarEnlace() {
-    const url = new URL(
-      `/pantalla-qr?destino=${encodeURIComponent(slugActual)}`,
-      window.location.origin,
-    ).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      cambiarEstadoCopia("Enlace copiado");
-    } catch {
-      cambiarEstadoCopia("No se pudo copiar. Usa la dirección del navegador.");
-    }
-  }
-
+  const codigo = pantalla?.datos.codigo;
   const restante = pantalla ? Math.max(0, pantalla.venceLocal - ahora) : 0;
   useReintentoAlVencer(
     pantalla !== undefined && restante === 0 && !sincronizando,
     sincronizar,
   );
-  const duracion = codigo
-    ? Date.parse(codigo.venceEn) - Date.parse(codigo.creadoEn)
-    : 1;
   const vigente = codigo && restante > 0;
+  const fondoResuelto = resolverFondoVisitantes3D({
+    modo: infoDestino?.fondo3dModo ?? config3dLocal.fondo3dModo ?? "defecto",
+    urlPersonalizada: infoDestino?.fondo3dUrl ?? config3dLocal.fondo3dUrl,
+    oscuridad:
+      infoDestino?.fondo3dOscuridad ?? config3dLocal.fondo3dOscuridad,
+    imagenDestinoUrl: imagen3dMostrada,
+    parametroQuery: fondoInicial,
+  });
+  const tieneFondoVisual =
+    fondoResuelto.usarImagen && Boolean(fondoResuelto.imagenUrl);
+  const originCalculado =
+    origen ||
+    (typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "http://localhost:3000");
+  const urlVisita = codigo ? generarEnlaceQr(codigo.valor, originCalculado) : "";
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#f5f2e8] text-[#193b33] selection:bg-teal-200">
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#dedacf] bg-[#fffdf7]/95 px-4 py-3 backdrop-blur sm:px-8">
-        <div className="flex items-center gap-3">
-          <Image
-            src="/marca/logo-navbar.webp"
-            width={360}
-            height={80}
-            alt="Munay"
-            className="h-auto w-24"
+    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-[#091210] text-white select-none selection:bg-teal-200">
+      {/* Imagen de fondo optimizada para resaltar el apartado 3D de visitantes */}
+      {tieneFondoVisual && fondoResuelto.imagenUrl && (
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#091210]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={fondoResuelto.imagenUrl}
+            alt=""
+            aria-hidden="true"
+            className="size-full object-cover"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `radial-gradient(ellipse at 50% 48%, rgba(6, 12, 10, ${(
+                fondoResuelto.oscuridad / 220
+              ).toFixed(2)}) 0%, rgba(6, 12, 10, ${Math.min(
+                0.88,
+                Math.max(0.18, fondoResuelto.oscuridad / 100 + 0.16),
+              ).toFixed(2)}) 100%)`,
+            }}
           />
         </div>
+      )}
 
-        {destinos.length > 1 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-            {destinos.map((d) => (
+      <main className="relative z-10 flex-1 size-full">
+        {/* Escenario 3D cubriendo completamente la pantalla para el visitante */}
+        {vigente && urlVisita ? (
+          <div className="absolute inset-0 size-full">
+            <VisorQr3D
+              urlVisita={urlVisita}
+              nombreDestino={titulo3dMostrado || destinoSeleccionado.nombre}
+              slugDestino={destinoSeleccionado.slug}
+              qrId3d={qrId3dMostrado}
+              modeloGlbUrl={modeloGlb3d}
+              imagenAsignadaUrl={imagen3dMostrada}
+              colorPrimario={color3dMostrado}
+              viewerConfig={viewerConfigDestino}
+              ocultarPie
+              permitirAgrandar={false}
+              ocultarControlesBarra
+              pantallaCompletaEscenario
+              transparente={tieneFondoVisual}
+              alturaClase="h-full min-h-dvh"
+              claseContenedor="h-full"
+            />
+          </div>
+        ) : (
+          <div className="flex size-full flex-col items-center justify-center space-y-3 p-6 text-center">
+            {!error && (
+              <div
+                aria-hidden="true"
+                className="size-10 rounded-full border-4 border-emerald-400 border-t-transparent motion-safe:animate-spin"
+              />
+            )}
+            <p role="status" className="text-sm font-semibold text-stone-100">
+              {error ||
+                (pantalla ? "Renovando código…" : "Preparando experiencia 3D…")}
+            </p>
+            {error && (
               <button
-                key={d.id}
                 type="button"
-                onClick={() => cambiarDestino(d.slug)}
-                aria-pressed={slugActual === d.slug}
-                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors aria-pressed:bg-[#174238] aria-pressed:text-white bg-stone-200/70 text-stone-700 hover:bg-stone-300"
+                onClick={() => void sincronizar()}
+                className="mt-2 min-h-10 cursor-pointer rounded-xl bg-[#174238] px-4 py-2 text-xs font-semibold text-white hover:bg-[#23574a]"
               >
-                {d.nombre}
+                Reintentar conexión
               </button>
-            ))}
+            )}
           </div>
         )}
 
-        <details className="relative text-sm font-semibold">
-          <summary className="cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-2.5">Controles de pantalla</summary>
-          <div className="absolute right-0 z-40 mt-2 grid w-52 gap-2 rounded-xl border border-stone-200 bg-white p-3 shadow-lg">
-            <Link
-              href="/administracion/visitas"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-teal-900 hover:bg-teal-50"
-              title="Volver al panel administrativo"
-            >
-              Volver al panel
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => void copiarEnlace()}
-              className="rounded-lg border border-[#b9c4b9] bg-white px-3 py-2 text-[#193b33] hover:bg-stone-50 active:scale-95 transition-transform"
-            >
-              Copiar enlace
-            </button>
-            <button
-              type="button"
-              onClick={alternarPantallaCompleta}
-              className="rounded-lg bg-[#174238] px-3 py-2 text-white hover:bg-[#23574a] active:scale-95 transition-transform"
-            >
-              {pantallaCompleta
-                ? "Salir de pantalla completa"
-                : "Pantalla completa"}
-            </button>
-            <p role="status" className="text-xs text-stone-700">{estadoCopia}</p>
-          </div>
-        </details>
-      </header>
-
-      <main className="relative flex flex-1 flex-col items-center justify-center p-4 sm:p-8">
-        <div className="w-full min-w-0 max-w-xl space-y-4 text-center sm:space-y-5">
-          <div>
-            <h1 className="wrap-anywhere text-balance font-serif text-3xl leading-tight text-[#14312b] sm:text-4xl lg:text-5xl">
-              {destinoSeleccionado.nombre}
+        {/* Cabecera flotante informativa para el visitante */}
+        <div className="pointer-events-none absolute top-3 left-3 sm:top-5 sm:left-5 z-20 max-w-[calc(100%-1.5rem)] sm:max-w-lg">
+          <div className="inline-flex flex-col gap-1 rounded-2xl border border-white/15 bg-[#0b1714]/90 px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-white shadow-xl">
+            <div className="flex items-center gap-2">
+              <span className="relative flex size-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+              </span>
+              <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                Código descartable · Se renueva al escanear
+              </span>
+            </div>
+            <h1 className="wrap-anywhere font-serif text-lg font-semibold leading-tight sm:text-2xl">
+              {titulo3dMostrado || destinoSeleccionado.nombre}
             </h1>
-            <p className="mt-2 text-sm sm:text-base text-[#465a50]">
+            <p className="text-[11px] leading-snug text-stone-200/90 sm:text-xs">
               Abre la cámara de tu celular y escanea el código para verificar tu
               visita.
             </p>
           </div>
-
-          <div className="relative mx-auto flex min-w-0 flex-col items-center justify-center rounded-3xl border border-[#dedacf] bg-white p-3 sm:p-5">
-            {vigente ? (
-              <>
-                <div className="relative w-full max-w-[360px] bg-white">
-                  <canvas
-                    ref={lienzoRef}
-                    role="img"
-                    aria-label={`Código QR para registrar visita en ${destinoSeleccionado.nombre}`}
-                    className="block h-auto! max-w-full"
-                  />
-                  {sincronizando && (
-                    <span className="absolute top-2 right-2 flex size-3">
-                      <span className="size-3 rounded-full bg-teal-600" />
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-3 w-full max-w-sm space-y-2">
-                  <div className="flex justify-between text-xs font-medium text-stone-500">
-                    <span>Código dinámico activo</span>
-                    <span className="font-semibold text-teal-900">
-                      Renovación en {Math.ceil(restante / 1000)}s
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-stone-200">
-                    <div
-                      className="h-full bg-[#174238] transition-all duration-200 ease-linear rounded-full"
-                      style={{ width: `${Math.min(100, (restante / Math.max(1, duracion)) * 100)}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-stone-600">
-                    Una vez comprobado el QR, puedes confirmar tu ubicación aunque cambie el código.
-                  </p>
-                </div>
-
-              </>
-            ) : (
-              <div className="flex min-h-[300px] flex-col items-center justify-center p-8 space-y-3">
-                {!error && (
-                  <div
-                    aria-hidden="true"
-                    className="size-10 rounded-full border-4 border-[#174238] border-t-transparent motion-safe:animate-spin"
-                  />
-                )}
-                <p
-                  role="status"
-                  className="text-sm font-semibold text-stone-600"
-                >
-                  {error || (pantalla ? "Renovando código…" : "Preparando el código…")}
-                </p>
-                {error && (
-                  <button
-                    type="button"
-                    onClick={() => void sincronizar()}
-                    className="mt-2 rounded-xl bg-teal-900 px-4 py-2 text-xs font-semibold text-white"
-                  >
-                    Reintentar conexión
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
         </div>
+
+        {/* Notificación flotante tras escaneo */}
+        {notificacionEscaneo && (
+          <div
+            role="status"
+            className="pointer-events-none fixed top-28 sm:top-5 sm:left-1/2 sm:-translate-x-1/2 inset-x-4 sm:inset-x-auto z-30 mx-auto flex max-w-md items-center justify-center gap-2.5 rounded-2xl border border-emerald-400/50 bg-[#174238] px-4 py-2.5 text-xs font-semibold text-white shadow-2xl sm:text-sm"
+          >
+            <Icono
+              nombre="sparkles"
+              tamano={16}
+              className="shrink-0 text-emerald-300"
+            />
+            <span>{notificacionEscaneo}</span>
+          </div>
+        )}
+
+        {animandoCambio && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-[#0b1714]/95 px-4 py-2 text-xs font-semibold text-white shadow-xl"
+          >
+            <span className="size-3.5 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin" />
+            <span>Generando nuevo código descartable…</span>
+          </div>
+        )}
       </main>
     </div>
   );

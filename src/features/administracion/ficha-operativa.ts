@@ -10,10 +10,12 @@ export async function prepararSubidaDestino(id: string, tipo: string) {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
+    "model/gltf-binary": "glb",
+    "application/octet-stream": "glb",
   };
   const extension = extensiones[tipo];
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) || !extension)
-    return { error: "Selecciona una imagen JPG, PNG o WebP." };
+    return { error: "Selecciona una imagen JPG, PNG, WebP o modelo 3D GLB." };
   const supabase = await crearSupabaseServidor();
   const archivo = `${id}/${crypto.randomUUID()}.${extension}`;
   const almacen = supabase.storage.from("destinos");

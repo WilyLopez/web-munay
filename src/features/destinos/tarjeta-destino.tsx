@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FavoritoDestino } from "./favorito-destino";
 import { CreditoFoto } from "./credito-foto";
 import { categorias, enlaceFicha, type Destino } from "./catalogo";
+import { Icono } from "@/features/ui/iconos";
 
 const formatoCalificacion = new Intl.NumberFormat("es-PE", {
   maximumFractionDigits: 2,
@@ -27,11 +28,13 @@ export function TarjetaDestino({
     destino.imagenUrl && imagenFallida !== destino.imagenUrl;
   const ficha = enlaceFicha(destino.slug, volver);
   const enlace =
+    "inline-flex min-h-12 items-center rounded-lg px-3.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors";
+  const enlaceSecundario =
     "inline-flex min-h-12 items-center rounded-lg px-3.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95 transition-transform";
 
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#dedacf] bg-[#fffdf6] shadow-sm transition-transform duration-200 lg:hover:-translate-y-1 lg:hover:shadow-md">
-      <div className="relative aspect-[16/9] bg-teal-950">
+    <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#dedacf] bg-[#fffdf6] shadow-sm transition-all duration-300 hover:border-[#b9c4b9] hover:shadow-md cursor-pointer lg:hover:-translate-y-1">
+      <div className="relative aspect-[16/9] bg-teal-950 overflow-hidden">
         {mostrarImagen && destino.imagenUrl ? (
           <Image
             src={destino.imagenUrl}
@@ -42,7 +45,7 @@ export function TarjetaDestino({
               !destino.imagenUrl.includes("wikimedia.org")
             }
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-            className="object-cover"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
             onError={() => marcarImagenFallida(destino.imagenUrl)}
           />
         ) : (
@@ -51,7 +54,7 @@ export function TarjetaDestino({
           </div>
         )}
         {destino.verificado && (
-          <span className="absolute left-3 top-3 rounded-full bg-white px-3 py-1 text-xs font-semibold text-teal-900">
+          <span className="relative z-10 absolute left-3 top-3 rounded-full bg-white px-3 py-1 text-xs font-semibold text-teal-900 shadow-xs">
             Verificado
           </span>
         )}
@@ -63,9 +66,11 @@ export function TarjetaDestino({
             {categorias[destino.categoria]}
           </p>
           {destino.calificacionPromedio !== null && (
-            <p className="font-medium text-[#465a50]">
-              <span aria-hidden="true">★ </span>
-              {formatoCalificacion.format(destino.calificacionPromedio)} de 5
+            <p className="inline-flex items-center gap-1 font-medium text-[#465a50]">
+              <Icono nombre="star-filled" tamano={14} className="text-amber-600" />
+              <span>
+                {formatoCalificacion.format(destino.calificacionPromedio)} de 5
+              </span>
               {Boolean(destino.totalResenas) && (
                 <span className="ms-1">
                   ({destino.totalResenas}{" "}
@@ -75,7 +80,7 @@ export function TarjetaDestino({
             </p>
           )}
         </div>
-        <h2 className="wrap-anywhere font-serif text-2xl leading-tight">
+        <h2 className="wrap-anywhere font-serif text-2xl leading-tight transition-colors duration-200 group-hover:text-[#174238]">
           {destino.nombre}
         </h2>
         <p className="text-sm text-[#465a50]">{destino.ubicacion}</p>
@@ -85,15 +90,17 @@ export function TarjetaDestino({
         <div className="mt-auto flex flex-wrap gap-2 border-t border-[#dedacf] pt-3">
           <Link
             href={ficha}
+            prefetch={true}
             aria-label={`Ver detalles de ${destino.nombre}`}
-            className={`${enlace} bg-[#174238] text-white hover:bg-[#23574a]`}
+            className={`${enlace} bg-[#174238] text-white hover:bg-[#23574a] group-hover:bg-[#23574a] after:absolute after:inset-0 after:content-['']`}
           >
-            Ver detalles
+            <span>Ver detalles</span>
           </Link>
           <Link
             href={enlaceMapa}
             aria-label={`Ver ${destino.nombre} en el mapa`}
-            className={`${enlace} border border-[#b9c4b9] hover:bg-[#e8eee6]`}
+            className={`relative z-10 ${enlaceSecundario} border border-[#b9c4b9] bg-white/80 hover:bg-[#e8eee6]`}
+            onClick={(e) => e.stopPropagation()}
           >
             Ver en el mapa
           </Link>

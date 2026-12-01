@@ -8,6 +8,7 @@ import { BuscadorGlobal } from "./buscador-global";
 import { ProveedorNotificaciones } from "./contexto-notificaciones";
 import { AvisoVencimientoSesion } from "./aviso-vencimiento-sesion";
 import { solicitarVisitas } from "@/features/visitas/api";
+import { Icono } from "@/features/ui/iconos";
 
 const marco =
   "min-h-dvh bg-[#f4f5ef] text-[#173b32] md:grid md:grid-cols-[15rem_minmax(0,1fr)]";
@@ -131,9 +132,10 @@ async function Marco({
               <BuscadorGlobal global={esSuperAdmin} />
               <Link
                 href="/"
-                className="inline-flex min-h-11 items-center shrink-0 rounded-lg border border-[#ccd9cf] px-3 py-2 text-xs font-semibold hover:bg-[#e6eee6]"
+                className="inline-flex min-h-11 items-center gap-1.5 shrink-0 rounded-lg border border-[#ccd9cf] px-3 py-2 text-xs font-semibold hover:bg-[#e6eee6]"
               >
-                Ver sitio público <span aria-hidden="true">↗</span>
+                <span>Ver sitio público</span>
+                <Icono nombre="arrow-up-right" tamano={13} />
               </Link>
               <MenuCuenta nombre={perfil.nombreCompleto} global={esSuperAdmin} />
             </div>

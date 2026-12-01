@@ -48,15 +48,35 @@ export function HeroPortadaAnimado({ destino }: { destino: HeroDestinoProps }) {
 
       const tarjetaAbsTop = tarjetaRect.top + scrollY;
       const tarjetaAbsRight = tarjetaRect.right;
+      const tarjetaAbsLeft = tarjetaRect.left;
       const slotAbsTop = slotRect.top + scrollY;
       const slotAbsRight = slotRect.right;
+      const slotAbsLeft = slotRect.left;
 
       deltaY = slotAbsTop - tarjetaAbsTop;
-      deltaX = slotAbsRight - tarjetaAbsRight;
-      targetScale = slotRect.width > 0 && tarjetaRect.width > 0 ? slotRect.width / tarjetaRect.width : 0.52;
+      targetScale =
+        slotRect.width > 0 && tarjetaRect.width > 0
+          ? slotRect.width / tarjetaRect.width
+          : 0.52;
 
-      scrollStart = Math.max(0, tarjetaAbsTop - 40);
-      scrollEnd = Math.max(scrollStart + 120, slotAbsTop - window.innerHeight * 0.45);
+      const esMovil = window.innerWidth < 640;
+      if (esMovil) {
+        deltaX = slotAbsLeft - tarjetaAbsLeft;
+        // En móvil, la animación comienza desde que el usuario inicia el desplazamiento (scrollY ≈ 30px)
+        // y concluye suavemente cuando "Destinos destacados" entra en el campo de visión.
+        scrollStart = Math.max(0, tarjetaAbsTop - 280);
+        scrollEnd = Math.max(
+          scrollStart + 160,
+          slotAbsTop - window.innerHeight * 0.72,
+        );
+      } else {
+        deltaX = slotAbsRight - tarjetaAbsRight;
+        scrollStart = Math.max(0, tarjetaAbsTop - 40);
+        scrollEnd = Math.max(
+          scrollStart + 120,
+          slotAbsTop - window.innerHeight * 0.60,
+        );
+      }
       medicionLista = true;
     };
 
@@ -98,39 +118,47 @@ export function HeroPortadaAnimado({ destino }: { destino: HeroDestinoProps }) {
         ultimoProgreso = progreso;
 
         if (tarjeta) {
-          if (progreso >= 0.96) {
-            // Llegó al destino: mostramos la imagen fija de la grilla y ocultamos la flotante
+          const esMovil = window.innerWidth < 640;
+          tarjeta.style.transformOrigin = esMovil ? "top left" : "top right";
+
+          if (progreso >= 0.98) {
+            // Completamente acoplado en el destino
             tarjeta.style.opacity = "0";
             tarjeta.style.pointerEvents = "none";
             if (imagenDocked) imagenDocked.style.opacity = "1";
           } else {
-            // En transición o arriba: mostramos la flotante y ocultamos la fija
-            tarjeta.style.opacity = "1";
-            tarjeta.style.pointerEvents = "auto";
-            if (imagenDocked) imagenDocked.style.opacity = "0";
+            // Durante el desplazamiento, nunca interceptar clics sobre botones o contenido subyacente
+            tarjeta.style.pointerEvents = progreso <= 0.02 ? "auto" : "none";
+
+            // Transición suave: acoplamiento gradual sin cortes abruptos ("no que aparezca de golpe")
+            if (progreso <= 0.65) {
+              tarjeta.style.opacity = "1";
+              if (imagenDocked) imagenDocked.style.opacity = "0";
+            } else {
+              // Fade cruzado suave y progresivo entre 0.65 y 0.98
+              const factorAcople = (progreso - 0.65) / (0.98 - 0.65);
+              tarjeta.style.opacity = (1 - factorAcople).toFixed(3);
+              if (imagenDocked) imagenDocked.style.opacity = factorAcople.toFixed(3);
+            }
 
             const currY = progreso * deltaY;
             const currX = progreso * deltaX;
             const currScale = 1 - progreso * (1 - targetScale);
 
-            tarjeta.style.transformOrigin = "top right";
             tarjeta.style.transform = `translate3d(${currX.toFixed(2)}px, ${currY.toFixed(2)}px, 0) scale(${currScale.toFixed(4)})`;
 
-            // Transición suave de border radius hacia el estilo de tarjeta de grilla
-            if (progreso > 0.4) {
-              tarjeta.style.borderRadius = "1rem";
-            } else {
-              tarjeta.style.borderRadius = "";
-            }
+            // Transición suave y continua de border radius hacia el estilo de tarjeta de grilla
+            const rTop = Math.max(1, 2.75 - progreso * 1.75);
+            tarjeta.style.borderRadius = `${rTop.toFixed(2)}rem ${rTop.toFixed(2)}rem 1rem 1rem`;
 
-            // Desvanecer el texto superpuesto para que al llegar a la grilla se vea limpia
+            // Desvanecer el texto superpuesto e insignia antes del acople
             if (info) {
-              const alphaTexto = Math.max(0, 1 - progreso * 1.5);
+              const alphaTexto = Math.max(0, 1 - progreso * 2.2);
               info.style.opacity = alphaTexto.toFixed(2);
             }
 
             if (insignia) {
-              const alphaInsignia = Math.max(0, 1 - progreso * 2);
+              const alphaInsignia = Math.max(0, 1 - progreso * 2.5);
               insignia.style.opacity = alphaInsignia.toFixed(2);
             }
           }
@@ -178,7 +206,7 @@ export function HeroPortadaAnimado({ destino }: { destino: HeroDestinoProps }) {
   };
 
   return (
-    <figure ref={contenedorRef} className="relative z-30 min-w-0 space-y-2 py-2">
+    <figure ref={contenedorRef} className="relative z-10 min-w-0 space-y-2 py-2">
       <Link
         ref={tarjetaRef}
         href={enlaceFicha(destino.slug)}

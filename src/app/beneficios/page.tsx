@@ -79,6 +79,42 @@ async function Contenido({ consulta }: { consulta: Promise<Consulta> }) {
           </p>
         </div>
       </header>
+      {!canjes && (
+        <section
+          aria-labelledby="como-canjear"
+          className="grid overflow-hidden rounded-2xl border border-[#c7d7cb] bg-[#e8f0e7] sm:grid-cols-[minmax(0,1.25fr)_minmax(17rem,0.75fr)]"
+        >
+          <div className="p-5 sm:p-6">
+            <h2 id="como-canjear" className="font-serif text-2xl">
+              Elige con calma, canjea con seguridad
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#40594f]">
+              Los puntos solo se descuentan cuando confirmas. Luego recibirás
+              un código personal para presentar directamente en el lugar.
+            </p>
+          </div>
+          <ol className="grid border-t border-[#c7d7cb] bg-white/60 sm:grid-cols-3 sm:border-l sm:border-t-0">
+            {[
+              ["1", "Revisa", "beneficio y condiciones"],
+              ["2", "Confirma", "el uso de tus puntos"],
+              ["3", "Presenta", "tu código en el local"],
+            ].map(([numero, titulo, detalle]) => (
+              <li
+                key={numero}
+                className="flex items-center gap-3 border-b border-[#dce3da] px-4 py-3 last:border-0 sm:block sm:border-b-0 sm:border-r sm:py-5 sm:last:border-r-0"
+              >
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#174238] text-xs font-bold text-white">
+                  {numero}
+                </span>
+                <p className="text-sm leading-tight">
+                  <strong className="block">{titulo}</strong>
+                  <span className="text-[#526a60]">{detalle}</span>
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <nav
         aria-label="Beneficios y comprobantes"
         className="flex flex-wrap gap-2 border-b border-[#d5e0d6] pb-3"
@@ -181,7 +217,7 @@ async function Contenido({ consulta }: { consulta: Promise<Consulta> }) {
               {datos.beneficios.map((beneficio) => (
                 <article
                   key={beneficio.id}
-                  className="space-y-4 rounded-2xl border border-[#dce3da] bg-white p-5"
+                  className="flex h-full flex-col space-y-4 rounded-2xl border border-[#dce3da] bg-white p-5 shadow-[0_1px_0_rgba(20,56,46,0.04)]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="rounded-full bg-[#edf4ed] px-3 py-1">
@@ -192,7 +228,7 @@ async function Contenido({ consulta }: { consulta: Promise<Consulta> }) {
                       {beneficio.disponibles} disponibles
                     </span>
                   </div>
-                  <h2 className="wrap-anywhere text-xl font-semibold">
+                  <h2 className="wrap-anywhere font-serif text-2xl leading-tight">
                     {beneficio.nombre}
                   </h2>
                   <p className="text-sm font-semibold text-[#174238]">
@@ -204,15 +240,17 @@ async function Contenido({ consulta }: { consulta: Promise<Consulta> }) {
                   <p className="line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-[#526a60]">
                     {beneficio.condiciones}
                   </p>
-                  <p className="text-2xl font-semibold tabular-nums">
-                    {beneficio.costo}{" "}
-                    <span className="text-sm font-normal">puntos</span>
-                  </p>
-                  <CanjearBeneficio
-                    beneficio={beneficio}
-                    saldo={datos.saldo}
-                    usuarioId={datos.usuarioId}
-                  />
+                  <div className="mt-auto flex items-end justify-between gap-3 border-t border-[#e1e8df] pt-4">
+                    <p className="text-2xl font-semibold tabular-nums">
+                      {beneficio.costo}{" "}
+                      <span className="text-sm font-normal">puntos</span>
+                    </p>
+                    <CanjearBeneficio
+                      beneficio={beneficio}
+                      saldo={datos.saldo}
+                      usuarioId={datos.usuarioId}
+                    />
+                  </div>
                 </article>
               ))}
             </div>

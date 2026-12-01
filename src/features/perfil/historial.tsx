@@ -15,6 +15,7 @@ import {
   type ResumenPerfil,
   type SeccionPerfil,
 } from "./tipos";
+import { Icono } from "@/features/ui/iconos";
 
 const fecha = new Intl.DateTimeFormat("es-PE", {
   dateStyle: "medium",
@@ -292,9 +293,9 @@ async function FilasHistorial({
                         {fila.estado}
                       </span>
                       {fila.nota !== undefined && (
-                        <span className="font-semibold text-amber-950">
-                          <span aria-hidden="true">★ </span>
-                          {fila.nota} de 5
+                        <span className="inline-flex items-center gap-1 font-semibold text-amber-950">
+                          <Icono nombre="star-filled" tamano={13} className="text-amber-600" />
+                          <span>{fila.nota} de 5</span>
                         </span>
                       )}
                     </div>

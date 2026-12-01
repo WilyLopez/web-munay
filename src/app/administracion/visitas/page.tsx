@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { accesoPanel } from "@/features/administracion/acceso";
 import { solicitarVisitas } from "@/features/visitas/api";
 import { PantallaQr } from "@/features/visitas/pantalla-qr";
+import { SelectorDestinosBuscador } from "@/features/visitas/selector-destinos-buscador";
 import type { DestinoVisita } from "@/features/visitas/tipos";
 
 async function Administracion({
@@ -12,8 +13,9 @@ async function Administracion({
   consulta: Promise<{ destino?: string }>;
 }) {
   await connection();
-  const [{ destino }, respuesta] = await Promise.all([
+  const [{ destino }, perfil, respuesta] = await Promise.all([
     consulta,
+    accesoPanel(),
     solicitarVisitas<DestinoVisita[]>("/visitas/administracion"),
   ]);
   if (!respuesta.ok) {
@@ -36,18 +38,13 @@ async function Administracion({
 
   return (
     <>
-      {destinos.length > 1 && <nav aria-label="Destinos administrados" className="flex flex-wrap gap-3">
-        {destinos.map(({ id, nombre, slug }) => (
-          <Link
-            key={id}
-            href={`?destino=${encodeURIComponent(slug)}`}
-            aria-current={seleccionado?.slug === slug ? "page" : undefined}
-            className="rounded-full border border-teal-900 px-4 py-2 text-sm font-semibold text-teal-950 aria-[current=page]:bg-teal-950 aria-[current=page]:text-white"
-          >
-            {nombre}
-          </Link>
-        ))}
-      </nav>}
+      {(perfil?.rol === "SUPER_ADMIN" || destinos.length > 1) && (
+        <SelectorDestinosBuscador
+          destinos={destinos}
+          slugSeleccionado={seleccionado?.slug ?? ""}
+          esSuperAdmin={perfil?.rol === "SUPER_ADMIN"}
+        />
+      )}
       {seleccionado ? (
         <section className="space-y-4">
           <h2 className="text-2xl font-bold text-teal-950">
@@ -57,6 +54,9 @@ async function Administracion({
             key={seleccionado.slug}
             slug={seleccionado.slug}
             nombreDestino={seleccionado.nombre}
+            destinoId={seleccionado.id}
+            imagenUrl={seleccionado.imagenUrl}
+            informacion={seleccionado.informacion}
           />
         </section>
       ) : (
