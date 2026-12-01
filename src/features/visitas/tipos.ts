@@ -1,4 +1,10 @@
-export type DestinoVisita = { id: string; nombre: string; slug: string };
+export type DestinoVisita = {
+  id: string;
+  nombre: string;
+  slug: string;
+  imagenUrl?: string | null;
+  informacion?: Record<string, unknown> | null;
+};
 export type Visita = { id: string; verificadaEn: string };
 export type Coordenadas = { latitud: number; longitud: number };
 export type UbicacionVisita = Coordenadas & { precision: number };

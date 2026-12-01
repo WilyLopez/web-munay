@@ -39,6 +39,7 @@ import { guardarFichaOperativa } from "./ficha-operativa";
 import { ResumenFicha } from "./resumen-ficha";
 import { SubirFotoDestino } from "./subir-foto-destino";
 import { VideoDestino } from "@/features/destinos/video-destino";
+import { Icono } from "@/features/ui/iconos";
 
 export type FichaOperativa = Omit<
   FichaDestino["destino"],
@@ -1056,7 +1057,8 @@ function EditorFicha({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <h4 className="font-semibold text-teal-950 flex items-center gap-2 text-sm">
-                              <span>🎬</span> Video del destino turístico
+                              <Icono nombre="video" tamano={15} />
+                              <span>Video del destino turístico</span>
                             </h4>
                             <p className="text-xs text-stone-600 mt-0.5">
                               Agrega un video de YouTube o enlace directo para que los visitantes conozcan el lugar antes de visitarlo.
@@ -1267,16 +1269,17 @@ function EditorFicha({
                             Foto {indice + 1} de {fotos.length}
                           </span>
                           <button
-                            className={boton}
+                            className={`${boton} inline-flex items-center gap-1.5`}
                             type="button"
                             disabled={subidas > 0 || indice === 0}
                             onClick={() => ordenarFoto(indice, -1)}
                             title="Subir posición"
                           >
-                            ⬆ Mover arriba
+                            <Icono nombre="arrow-up" tamano={14} />
+                            <span>Mover arriba</span>
                           </button>
                           <button
-                            className={boton}
+                            className={`${boton} inline-flex items-center gap-1.5`}
                             type="button"
                             disabled={
                               subidas > 0 || indice === fotos.length - 1
@@ -1284,16 +1287,18 @@ function EditorFicha({
                             onClick={() => ordenarFoto(indice, 1)}
                             title="Bajar posición"
                           >
-                            ⬇ Mover abajo
+                            <Icono nombre="arrow-down" tamano={14} />
+                            <span>Mover abajo</span>
                           </button>
                           <button
-                            className={`${boton} bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold`}
+                            className={`${boton} inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold`}
                             type="button"
                             disabled={subidas > 0 || !foto.url}
                             onClick={() => establecerComoPortada(indice)}
                             title="Establecer esta foto como la portada principal"
                           >
-                            ⭐ Usar como portada
+                            <Icono nombre="star-filled" tamano={14} className="text-amber-600" />
+                            <span>Usar como portada</span>
                           </button>
                           <button
                             className={`${boton} text-rose-800 hover:bg-rose-50 ml-auto`}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { crearSupabaseServidor } from "@/features/autenticacion/supabase/servidor";
+import { obtenerTokenServidor } from "@/features/autenticacion/supabase/servidor";
 import { solicitarDestinos } from "@/features/destinos/api";
 import {
   categorias,
@@ -23,6 +23,7 @@ import { DisponibilidadVisita } from "@/features/destinos/disponibilidad-visita"
 import { ErrorDestinos } from "@/features/destinos/error-destinos";
 import { EsqueletoFicha } from "@/features/destinos/esqueletos";
 import { MapaFicha } from "@/features/destinos/mapa-ficha";
+import { Icono } from "@/features/ui/iconos";
 import {
   BeneficiosDestino,
   type BeneficioPublico,
@@ -62,9 +63,7 @@ async function ContenidoFicha({ params, searchParams }: Props) {
   let respuestaBeneficios: Response | undefined;
 
   try {
-    const supabase = await crearSupabaseServidor();
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
+    const token = await obtenerTokenServidor();
     [respuesta, respuestaBeneficios] = await Promise.all([
       solicitarDestinos(token, ruta),
       solicitarDestinos(undefined, `/beneficios/publicos/${encodeURIComponent(slug)}`),
@@ -138,10 +137,14 @@ async function ContenidoFicha({ params, searchParams }: Props) {
           </p>
           <a
             href="#resenas-del-destino"
-            className="inline-flex min-h-11 items-center rounded-full bg-[#e8eee6] px-4 text-sm font-semibold hover:bg-[#dbe8db] focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#e8eee6] px-4 text-sm font-semibold hover:bg-[#dbe8db] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            {destino.calificacionPromedio !== null &&
-              `★ ${destino.calificacionPromedio} de 5 · `}
+            {destino.calificacionPromedio !== null && (
+              <>
+                <Icono nombre="star-filled" tamano={14} className="text-amber-600" />
+                <span>{destino.calificacionPromedio} de 5 ·</span>
+              </>
+            )}
             {destino.calificacionPromedio === null &&
               "Sin calificaciones todavía · "}
             {destino.totalResenas}{" "}

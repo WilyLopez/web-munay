@@ -27,6 +27,26 @@ export async function crearSupabaseServidor() {
   });
 }
 
+export async function obtenerTokenServidor(): Promise<string | undefined> {
+  const almacen = await cookies();
+  const tieneCookiesAuth = almacen.getAll().some(
+    (c) =>
+      c.name === nombreCookieSesion ||
+      c.name.startsWith(`${nombreCookieSesion}.`) ||
+      c.name.startsWith(`${nombreCookieSesion}-`) ||
+      c.name.startsWith("sb-") ||
+      c.name.includes("auth-token"),
+  );
+  if (!tieneCookiesAuth) return undefined;
+  try {
+    const supabase = await crearSupabaseServidor();
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function borrarCookiesSesion() {
   const almacen = await cookies();
 

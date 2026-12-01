@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { TextoResena } from "./texto-resena";
 import { FotoAmpliadaResena } from "./foto-ampliada-resena";
+import { Icono } from "@/features/ui/iconos";
 
 const fechaPublicacion = new Intl.DateTimeFormat("es-PE", {
   day: "numeric",
@@ -46,14 +47,14 @@ export function ValoracionResena({ nota }: { nota: number }) {
       aria-label={`${nota} de 5 estrellas`}
       className="inline-flex shrink-0 items-center gap-1"
     >
-      <span aria-hidden="true" className="inline-flex gap-0.5 text-base">
+      <span aria-hidden="true" className="inline-flex gap-0.5">
         {[1, 2, 3, 4, 5].map((valor) => (
-          <span
+          <Icono
             key={valor}
+            nombre="star-filled"
+            tamano={15}
             className={valor <= nota ? "text-[#a7612e]" : "text-[#d5d9cf]"}
-          >
-            ★
-          </span>
+          />
         ))}
       </span>
       <span

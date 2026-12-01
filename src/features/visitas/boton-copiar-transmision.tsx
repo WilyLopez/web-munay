@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icono } from "@/features/ui/iconos";
 
 export function BotonCopiarEnlaceTransmision({ slug }: { slug: string }) {
   const [copiado, setCopiado] = useState(false);
@@ -21,9 +22,10 @@ export function BotonCopiarEnlaceTransmision({ slug }: { slug: string }) {
       type="button"
       onClick={copiar}
       aria-label="Copiar enlace para transmitir en tablet o pantalla"
-      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-teal-900 bg-white px-4 text-sm font-semibold text-teal-950 hover:bg-teal-50 active:scale-95 transition-transform"
+      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-teal-900 bg-white px-4 text-sm font-semibold text-teal-950 hover:bg-teal-50 active:scale-95 transition-transform"
     >
-      {copiado ? "✓ Enlace copiado" : "Copiar enlace de transmisión"}
+      {copiado && <Icono nombre="check" tamano={15} />}
+      <span>{copiado ? "Enlace copiado" : "Copiar enlace de transmisión"}</span>
     </button>
   );
 }
