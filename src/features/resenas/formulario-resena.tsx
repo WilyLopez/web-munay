@@ -17,6 +17,7 @@ import { guardarBorrador, leerBorrador, borrarBorrador } from "./borrador";
 import { subirFotoPendiente } from "./adjuntar-foto-resena";
 import { comprobarSesionResena, publicarResena } from "./acciones";
 import { RecompensaPublicada } from "./recompensa-publicada";
+import { Icono } from "@/features/ui/iconos";
 
 function suscribirFormulario() {
   return () => {};
@@ -337,8 +338,9 @@ export function FormularioResena({
                   onChange={() => cambiarCalificacion(nota)}
                   className="peer sr-only"
                 />
-                <span className="rounded peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4">
-                  {nota} ★
+                <span className="inline-flex items-center gap-1 rounded peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4">
+                  <span>{nota}</span>
+                  <Icono nombre="star-filled" tamano={14} />
                 </span>
               </label>
             ))}

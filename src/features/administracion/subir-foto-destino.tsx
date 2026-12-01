@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { obtenerConfiguracionSupabase } from "@/features/autenticacion/supabase/configuracion";
 import { prepararSubidaDestino } from "./ficha-operativa";
+import { Icono } from "@/features/ui/iconos";
 
 export function SubirFotoDestino({
   destinoId,
@@ -219,9 +220,10 @@ export function SubirFotoDestino({
               href={enlace}
               target="_blank"
               rel="noreferrer"
-              className="font-medium text-teal-900 underline underline-offset-2"
+              className="inline-flex items-center gap-1 font-medium text-teal-900 underline underline-offset-2"
             >
-              Ver imagen original ↗
+              <span>Ver imagen original</span>
+              <Icono nombre="arrow-up-right" tamano={12} />
             </a>
             {!requerido && (
               <button

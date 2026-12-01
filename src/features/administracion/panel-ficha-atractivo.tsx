@@ -8,6 +8,7 @@ import { FormularioFicha, type FichaOperativa } from "./formulario-ficha";
 import { VisibilidadAtractivo } from "./visibilidad-atractivo";
 import { ResumenFicha } from "./resumen-ficha";
 import { PestanaExperiencia3D } from "./pestana-experiencia-3d";
+import { Icono } from "@/features/ui/iconos";
 
 const boton =
   "inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2";
@@ -60,10 +61,18 @@ export function PanelFichaAtractivo({
                 );
               }}
             >
-              <span>
-                {modo === "experiencia-3d"
-                  ? "Volver a la ficha"
-                  : "🏛️ Experiencia 3D"}
+              <span className="inline-flex items-center gap-2">
+                {modo === "experiencia-3d" ? (
+                  <>
+                    <Icono nombre="arrow-left" tamano={15} />
+                    <span>Volver a la ficha</span>
+                  </>
+                ) : (
+                  <>
+                    <Icono nombre="cube" tamano={15} />
+                    <span>Experiencia 3D</span>
+                  </>
+                )}
               </span>
             </button>
             {ficha.estadoEditorial === "publicada" && (
@@ -73,10 +82,8 @@ export function PanelFichaAtractivo({
                 rel="noopener noreferrer"
                 className={secundario}
               >
-                Ver detalles públicos{" "}
-                <span className="ms-1" aria-hidden="true">
-                  ↗
-                </span>
+                <span>Ver detalles públicos</span>
+                <Icono nombre="arrow-up-right" tamano={14} className="ms-1.5" />
                 <span className="sr-only"> (abre en otra pestaña)</span>
               </Link>
             )}

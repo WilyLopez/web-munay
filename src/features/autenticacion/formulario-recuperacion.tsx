@@ -11,6 +11,7 @@ import {
   tituloAcceso,
 } from "./estilos-acceso";
 import { restablecerContrasena, solicitarRecuperacion } from "./recuperacion";
+import { Icono } from "@/features/ui/iconos";
 
 const enlace = `${enlaceAcceso} text-sm`;
 const buzones: Readonly<Record<string, string>> = {
@@ -191,15 +192,21 @@ export function FormularioRestablecer({ token }: { token?: string }) {
           aria-live="polite"
           className="space-y-1 text-sm text-stone-700"
         >
-          <li>
-            {minimo
-              ? "✓ Cumple el mínimo de 8 caracteres."
-              : "Usa al menos 8 caracteres."}
+          <li className="flex items-center gap-1.5">
+            {minimo && <Icono nombre="check" tamano={14} className="text-emerald-700" />}
+            <span>
+              {minimo
+                ? "Cumple el mínimo de 8 caracteres."
+                : "Usa al menos 8 caracteres."}
+            </span>
           </li>
-          <li>
-            {coinciden
-              ? "✓ Las contraseñas coinciden."
-              : "Ambas contraseñas deben coincidir."}
+          <li className="flex items-center gap-1.5">
+            {coinciden && <Icono nombre="check" tamano={14} className="text-emerald-700" />}
+            <span>
+              {coinciden
+                ? "Las contraseñas coinciden."
+                : "Ambas contraseñas deben coincidir."}
+            </span>
           </li>
         </ul>
         {(estado.mensaje || estado.errores) && (

@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 async function ContenidoPantalla({
   searchParams,
 }: {
-  searchParams: Promise<{ destino?: string }>;
+  searchParams: Promise<{ destino?: string; fondo?: string }>;
 }) {
   await connection();
-  const { destino } = await searchParams;
+  const { destino, fondo } = await searchParams;
   const respuesta = typeof destino === "string" && destino
     ? await consultarPantallaPublica(destino)
     : undefined;
@@ -41,6 +41,7 @@ async function ContenidoPantalla({
       destinos={destinos}
       destinoInicial={destinoInicial}
       datosIniciales={respuesta.datos}
+      fondoInicial={typeof fondo === "string" ? fondo : undefined}
     />
   );
 }
@@ -48,7 +49,7 @@ async function ContenidoPantalla({
 export default function PaginaPantallaQr({
   searchParams,
 }: {
-  searchParams: Promise<{ destino?: string }>;
+  searchParams: Promise<{ destino?: string; fondo?: string }>;
 }) {
   return (
     <Suspense

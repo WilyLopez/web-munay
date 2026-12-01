@@ -2,18 +2,17 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Icono } from "@/features/ui/iconos";
 
 export function IndicadorNavegacion() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const claveRutaActual = `${pathname}?${searchParams.toString()}`;
 
-  const [navegando, setNavegando] = useState(false);
+  const [navegandoDesde, setNavegandoDesde] = useState<string | null>(null);
   const [destinoTexto, setDestinoTexto] = useState("Cargando destino…");
 
-  // Al cambiar la ruta o los parámetros, la navegación ha finalizado: ocultamos el indicador
-  useEffect(() => {
-    setNavegando(false);
-  }, [pathname, searchParams]);
+  const navegando = navegandoDesde !== null && navegandoDesde === claveRutaActual;
 
   // Escuchar clics globales en enlaces internos para dar feedback instantáneo (0ms)
   useEffect(() => {
@@ -79,12 +78,13 @@ export function IndicadorNavegacion() {
           texto = `Cargando ${textoEnlace}…`;
         }
 
+        const rutaOrigen = `${window.location.pathname}?${new URLSearchParams(window.location.search).toString()}`;
         setDestinoTexto(texto);
-        setNavegando(true);
+        setNavegandoDesde(rutaOrigen);
 
         if (temporizadorSeguridad) clearTimeout(temporizadorSeguridad);
         temporizadorSeguridad = setTimeout(() => {
-          setNavegando(false);
+          setNavegandoDesde(null);
         }, 8000);
       } catch {
         // En caso de URLs no parseables, no intervenir
@@ -136,9 +136,7 @@ export function IndicadorNavegacion() {
           <div className="absolute inset-y-0 w-8 rounded-full bg-emerald-300 shadow-sm animacion-viaje-ida" />
         </div>
 
-        <span aria-hidden="true" className="text-xs text-emerald-300 font-bold shrink-0">
-          →
-        </span>
+        <Icono nombre="arrow-right" tamano={14} className="text-emerald-300" />
       </aside>
     </>
   );

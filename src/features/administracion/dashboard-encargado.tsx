@@ -12,6 +12,7 @@ import {
 } from "./opinion-encargado";
 import { solicitarVisitas } from "@/features/visitas/api";
 import { BotonActualizarPanel } from "@/features/visitas/boton-actualizar-panel";
+import { Icono } from "@/features/ui/iconos";
 import {
   categorias,
   provincias,
@@ -203,10 +204,8 @@ export async function DashboardEncargado({
                   rel="noopener noreferrer"
                   className={accion}
                 >
-                  Ver sitio público{" "}
-                  <span aria-hidden="true" className="ml-2">
-                    ↗
-                  </span>
+                  <span>Ver sitio público</span>
+                  <Icono nombre="arrow-up-right" tamano={14} className="ml-1.5" />
                   <span className="sr-only"> (abre otra pestaña)</span>
                 </Link>
               )}

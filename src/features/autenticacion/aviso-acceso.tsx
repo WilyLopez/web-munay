@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { enlaceAcceso } from "./estilos-acceso";
+import { Icono } from "@/features/ui/iconos";
 
 type TipoAviso = "informacion" | "exito" | "error";
 
@@ -12,17 +13,15 @@ export type DatosAviso = {
 const estado = {
   informacion: {
     clase: "border-stone-300 bg-[#f5f4ed] text-[#30473d]",
-    simbolo: "i",
   },
   exito: {
     clase: "border-emerald-200 bg-emerald-50 text-emerald-950",
-    simbolo: "✓",
   },
-  error: { clase: "border-rose-200 bg-rose-50 text-rose-950", simbolo: "!" },
+  error: { clase: "border-rose-200 bg-rose-50 text-rose-950" },
 };
 
 export function AvisoAcceso({ mensaje, tipo, reenviar }: DatosAviso) {
-  const { clase, simbolo } = estado[tipo];
+  const { clase } = estado[tipo];
   return (
     <div
       role={tipo === "error" ? "alert" : "status"}
@@ -32,7 +31,13 @@ export function AvisoAcceso({ mensaje, tipo, reenviar }: DatosAviso) {
         aria-hidden="true"
         className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-current text-xs font-bold"
       >
-        {simbolo}
+        {tipo === "exito" ? (
+          <Icono nombre="check" tamano={12} />
+        ) : tipo === "error" ? (
+          "!"
+        ) : (
+          "i"
+        )}
       </span>
       <div className="min-w-0 space-y-1">
         <p>{mensaje}</p>

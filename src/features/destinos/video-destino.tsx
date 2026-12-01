@@ -1,5 +1,7 @@
 "use client";
 
+import { Icono } from "@/features/ui/iconos";
+
 function idYoutube(enlace: string) {
   if (!URL.canParse(enlace)) return null;
   const url = new URL(enlace);
@@ -71,9 +73,10 @@ export function VideoDestino({
           href={enlace}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-semibold underline underline-offset-4 hover:text-teal-900"
+          className="inline-flex items-center gap-1 font-semibold underline underline-offset-4 hover:text-teal-900"
         >
-          {id ? "Ver en YouTube ↗" : "Abrir video original ↗"}
+          <span>{id ? "Ver en YouTube" : "Abrir video original"}</span>
+          <Icono nombre="arrow-up-right" tamano={12} />
         </a>
       </div>
     </div>

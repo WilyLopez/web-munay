@@ -7,6 +7,7 @@ import { Navbar, cargarCatalogoPublico } from "@/features/navegacion/navbar";
 import { PiePagina } from "@/features/navegacion/pie-pagina";
 import { HeroPortadaAnimado } from "@/features/portada/hero-portada-animado";
 import { OpinionesPortada } from "@/features/portada/opiniones-portada";
+import { Icono } from "@/features/ui/iconos";
 
 const contenedor = "mx-auto w-full max-w-[82rem] px-5 sm:px-8 lg:px-12";
 const enlaceMapa = "/destinos?vista=mapa";
@@ -69,7 +70,7 @@ function ExplorarIntereses() {
                 <span className="block font-semibold">{categorias[clave as keyof typeof categorias]}</span>
                 <span className="mt-1 block text-sm leading-snug text-[#465a50]">{descripcion}</span>
               </span>
-              <span aria-hidden="true" className="text-[#536d60]">↗</span>
+              <Icono nombre="arrow-up-right" tamano={15} className="mt-0.5 text-[#536d60]" />
             </Link>
           </li>
         ))}
@@ -131,8 +132,9 @@ async function DestinosDestacados() {
                 </h3>
                 <p className="line-clamp-3 text-sm leading-relaxed text-[#465a50]">{destino.descripcion}</p>
                 {destino.calificacionPromedio != null && (destino.totalResenas ?? 0) >= 2 && (
-                  <p className="text-sm font-semibold">
-                    <span aria-hidden="true">★ </span>{formatoNota.format(destino.calificacionPromedio)} de 5 · {destino.totalResenas} reseñas
+                  <p className="inline-flex items-center gap-1 text-sm font-semibold">
+                    <Icono nombre="star-filled" tamano={14} className="text-amber-600" />
+                    <span>{formatoNota.format(destino.calificacionPromedio)} de 5 · {destino.totalResenas} reseñas</span>
                   </p>
                 )}
                 <div className="mt-auto pt-2">

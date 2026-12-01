@@ -11,6 +11,7 @@ import {
   resolverLecturaQrCamara,
   type ResultadoLecturaQr,
 } from "./enlace-qr";
+import { Icono } from "@/features/ui/iconos";
 
 interface PropsLectorQrAdmin {
   codigoActivoEsperado?: string;
@@ -178,8 +179,8 @@ export function LectorQrAdmin({
     <div className="space-y-4 rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-50/70 to-emerald-50/40 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-teal-900 text-base text-white">
-            📷
+          <span className="flex size-8 items-center justify-center rounded-lg bg-teal-900 text-white">
+            <Icono nombre="camera" tamano={17} />
           </span>
           <div>
             <h3 className="font-semibold text-teal-950">
@@ -197,9 +198,10 @@ export function LectorQrAdmin({
               detenerCamara();
               onCerrar();
             }}
-            className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-100"
           >
-            ✕ Cerrar escáner
+            <Icono nombre="x" tamano={13} />
+            <span>Cerrar escáner</span>
           </button>
         )}
       </div>
@@ -215,7 +217,7 @@ export function LectorQrAdmin({
             onClick={() => void iniciarCamara()}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-950 px-5 text-sm font-semibold text-white shadow-sm hover:bg-teal-900 active:scale-95 transition-all"
           >
-            <span>📷</span>
+            <Icono nombre="camera" tamano={16} />
             <span>Activar cámara de prueba</span>
           </button>
         </div>
@@ -265,7 +267,7 @@ export function LectorQrAdmin({
               onClick={alternarCamara}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-100/60 px-3 text-xs font-semibold text-teal-950 hover:bg-teal-200/60"
             >
-              <span>🔄</span>
+              <Icono nombre="refresh" tamano={14} />
               <span>
                 Cámara {modoCamara === "environment" ? "frontal" : "trasera"}
               </span>
@@ -277,11 +279,11 @@ export function LectorQrAdmin({
       {resultado && (
         <div className="space-y-3 rounded-2xl border border-emerald-300 bg-white p-4 shadow-sm">
           <div className="flex items-center gap-2">
-            <span className="flex size-6 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">
-              ✓
+            <span className="flex size-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
+              <Icono nombre="check" tamano={14} />
             </span>
             <h4 className="font-semibold text-emerald-950">
-              ¡Código QR leído con éxito con la cámara!
+              Código QR leído con éxito con la cámara
             </h4>
           </div>
 
@@ -298,10 +300,13 @@ export function LectorQrAdmin({
             </div>
             <div className="rounded-xl bg-stone-50 p-2.5">
               <dt className="text-stone-500">Lectura verificada</dt>
-              <dd className="mt-0.5 font-semibold text-emerald-700">
-                {resultado.coincideConPantalla
-                  ? "✓ Coincide con el QR activo en pantalla"
-                  : "✓ Código de formato válido"}
+              <dd className="mt-0.5 inline-flex items-center gap-1 font-semibold text-emerald-700">
+                <Icono nombre="check" tamano={13} />
+                <span>
+                  {resultado.coincideConPantalla
+                    ? "Coincide con el QR activo en pantalla"
+                    : "Código de formato válido"}
+                </span>
               </dd>
             </div>
             {resultado.detalle.tipo === "codigo" && (
@@ -320,7 +325,7 @@ export function LectorQrAdmin({
               onClick={() => void iniciarCamara()}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-950 px-4 text-xs font-semibold text-white hover:bg-teal-900"
             >
-              <span>📷</span>
+              <Icono nombre="camera" tamano={14} />
               <span>Escanear otro código</span>
             </button>
             <button

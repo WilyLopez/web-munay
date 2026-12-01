@@ -3,7 +3,10 @@
 import { useEffect, useState, useTransition } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { obtenerConfiguracionSupabase } from "@/features/autenticacion/supabase/configuracion";
+import { Icono } from "@/features/ui/iconos";
 import { VisorQr3D } from "@/features/visitas/visor-qr-3d";
+import { SelectorDuracionQr } from "@/features/visitas/panel-config-qr3d";
+import { normalizarDuracionQrSegundos } from "@/features/visitas/config-visor-3d";
 import { prepararSubidaDestino } from "./ficha-operativa";
 import type { ItemQr3D } from "@/features/visitas/servicio-api-qr3d";
 
@@ -44,11 +47,15 @@ export function PestanaExperiencia3D({
   >(
     (informacion?.estrategia3d as "one_time" | "timed" | "static") || "one_time"
   );
+  const [duracionQrSegundos, setDuracionQrSegundos] = useState<number>(() =>
+    normalizarDuracionQrSegundos(informacion?.duracionQrSegundos)
+  );
 
   // Subida de archivos .glb
   const [subiendoGlb, setSubiendoGlb] = useState(false);
   const [errorSubida, setErrorSubida] = useState("");
   const [mensajeEstado, setMensajeEstado] = useState("");
+  const [versionModelo, setVersionModelo] = useState(0);
 
   // Cargar estado inicial de la API 3D vía Proxy Server-Side
   useEffect(() => {
@@ -182,6 +189,9 @@ export function PestanaExperiencia3D({
             nombre,
             urlDestino: urlMunay,
             rotation_strategy: estrategiaRotacion,
+            duracionQrSegundos,
+            rotation_interval_seconds:
+              estrategiaRotacion === "static" ? 0 : duracionQrSegundos,
             color_primary: colorPrimario,
           }),
         });
@@ -192,13 +202,57 @@ export function PestanaExperiencia3D({
         }
 
         setItemQr(datos.item);
+        setVersionModelo((v) => v + 1);
         setApiConectada(true);
         setMensajeEstado("QR y experiencia 3D sincronizados con el microservicio.");
       } catch (err) {
         setMensajeEstado(
           err instanceof Error
-            ? `⚠️ ${err.message}`
+            ? `Error: ${err.message}`
             : "No se pudo conectar con el microservicio 3D."
+        );
+      }
+    });
+  }
+
+  async function quitarMaqueta3DAhora() {
+    startTransition(async () => {
+      try {
+        const urlMunay =
+          typeof window !== "undefined"
+            ? `${window.location.origin}/verificar-visita?destino=${encodeURIComponent(slug)}`
+            : "";
+
+        const res = await fetch("/api/administracion/qr3d", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            accion: "quitar_modelo",
+            slug,
+            qrId: itemQr?.id,
+            nombre,
+            urlDestino: urlMunay,
+            rotation_strategy: estrategiaRotacion,
+            duracionQrSegundos,
+            rotation_interval_seconds:
+              estrategiaRotacion === "static" ? 0 : duracionQrSegundos,
+            color_primary: colorPrimario,
+          }),
+        });
+        const datos = await res.json();
+        if (!res.ok || datos.error) {
+          throw new Error(datos.error || "No se pudo quitar la maqueta 3D.");
+        }
+        setModeloGlbUrl("");
+        setModo("procedural");
+        if (datos.item) setItemQr(datos.item);
+        setVersionModelo((v) => v + 1);
+        setMensajeEstado("Maqueta 3D retirada. El visor usa el soporte estándar sin maqueta.");
+      } catch (err) {
+        setMensajeEstado(
+          err instanceof Error
+            ? `Error: ${err.message}`
+            : "No se pudo quitar la maqueta 3D."
         );
       }
     });
@@ -223,7 +277,7 @@ export function PestanaExperiencia3D({
         setMensajeEstado("Nuevo código 3D generado inmediatamente.");
       } catch (err) {
         setMensajeEstado(
-          err instanceof Error ? `⚠️ ${err.message}` : "Error al rotar código."
+          err instanceof Error ? `Error: ${err.message}` : "Error al rotar código."
         );
       }
     });
@@ -269,13 +323,17 @@ export function PestanaExperiencia3D({
               <VisorQr3D
                 urlVisita={`munay:visita:demo-${slug}`}
                 nombreDestino={nombre}
+                slugDestino={slug}
+                qrId3d={itemQr?.id ?? null}
+                claveRecarga={`${itemQr?.updated_at ?? ""}-${versionModelo}`}
                 modeloGlbUrl={modo === "modelo_personalizado" ? modeloGlbUrl : null}
                 estiloInicial={modo === "modelo_personalizado" ? "modelo_personalizado" : "bloques"}
                 permitirSelectorEstilo={false}
               />
             </div>
-            <p className="mt-2 text-center text-[11px] text-stone-500">
-              💡 Arrastra para orbitar en 3D. Haz clic en el botón inferior para simular la vista cenital de escaneo.
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-stone-500">
+              <Icono nombre="lightbulb" tamano={13} className="shrink-0 text-amber-600" />
+              <span>Arrastra para orbitar en 3D. Haz clic en el botón inferior para simular la vista cenital de escaneo.</span>
             </p>
           </div>
 
@@ -294,10 +352,11 @@ export function PestanaExperiencia3D({
                 type="button"
                 disabled={isPending}
                 onClick={rotarQr3DAhora}
-                className="min-h-10 rounded-xl border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50 transition-all cursor-pointer"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-50 transition-all cursor-pointer"
                 title="Genera un nuevo código desechable de inmediato"
               >
-                🔄 Forzar rotación
+                <Icono nombre="refresh" tamano={14} />
+                <span>Forzar rotación</span>
               </button>
             )}
           </div>
@@ -365,11 +424,26 @@ export function PestanaExperiencia3D({
                   <span className="text-xs font-semibold text-teal-950">
                     Archivo de modelo 3D (.glb)
                   </span>
-                  {modeloGlbUrl && (
-                    <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                      Cargado
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {(modeloGlbUrl ||
+                      (itemQr?.model_filename &&
+                        itemQr.model_filename !== "model.glb")) && (
+                      <>
+                        <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          Cargado
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={quitarMaqueta3DAhora}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 underline hover:text-rose-900 cursor-pointer disabled:opacity-50"
+                        >
+                          <Icono nombre="trash" tamano={12} />
+                          <span>Quitar maqueta 3D</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -420,7 +494,7 @@ export function PestanaExperiencia3D({
                 {
                   id: "timed",
                   titulo: "Programada",
-                  sub: "Rotación automática cada 60 segundos",
+                  sub: "Rotación automática según duración",
                 },
                 {
                   id: "static",
@@ -431,7 +505,7 @@ export function PestanaExperiencia3D({
                 <button
                   key={est.id}
                   type="button"
-                  onClick={() => setEstrategiaRotacion(est.id as any)}
+                  onClick={() => setEstrategiaRotacion(est.id as "one_time" | "timed" | "static")}
                   className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                     estrategiaRotacion === est.id
                       ? "border-teal-800 bg-teal-50/70 ring-1 ring-teal-800"
@@ -447,6 +521,11 @@ export function PestanaExperiencia3D({
                 </button>
               ))}
             </div>
+            <SelectorDuracionQr
+              estrategia={estrategiaRotacion}
+              duracionSegundos={duracionQrSegundos}
+              onChangeDuracion={setDuracionQrSegundos}
+            />
           </div>
 
           {/* Paleta de Color Institucional */}

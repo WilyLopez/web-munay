@@ -9,6 +9,7 @@ import type { ListadoResenas } from "@/features/resenas/tipos";
 import { solicitarVisitas } from "@/features/visitas/api";
 import { BotonActualizarPanel } from "@/features/visitas/boton-actualizar-panel";
 import type { DestinoVisita } from "@/features/visitas/tipos";
+import { Icono } from "@/features/ui/iconos";
 
 type Consulta = {
   destino?: string;
@@ -59,7 +60,7 @@ function TarjetasKpiCompactas({
             <span className="text-2xl font-bold tracking-tight text-[#14382e]">
               {datos.promedio === null ? "—" : decimal.format(datos.promedio)}
             </span>
-            <span className="text-xs text-amber-500 font-bold">★</span>
+            <Icono nombre="star-filled" tamano={13} className="text-amber-500" />
             <span className="text-[11px] text-[#526a60]">/ 5</span>
           </div>
         </div>
@@ -96,11 +97,11 @@ function TarjetasKpiCompactas({
             </span>
             <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
           </div>
-          <div className="mt-0.5 flex items-baseline gap-1">
+          <div className="mt-0.5 flex items-center gap-1">
             <span className="text-xs font-semibold text-amber-900">
               Ver pendientes
             </span>
-            <span className="text-xs text-amber-800">↗</span>
+            <Icono nombre="arrow-up-right" tamano={13} className="text-amber-800" />
           </div>
         </div>
         <span className="rounded-lg bg-amber-100/70 px-2.5 py-1 text-xs font-semibold text-amber-900">

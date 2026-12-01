@@ -13,6 +13,7 @@ import { EditarPerfilVisitante } from "@/features/perfil/editar-perfil-visitante
 import { enlaceHistorial, type ResumenPerfil } from "@/features/perfil/tipos";
 import { solicitarVisitas } from "@/features/visitas/api";
 import { BotonActualizarPanel } from "@/features/visitas/boton-actualizar-panel";
+import { Icono } from "@/features/ui/iconos";
 
 export const metadata: Metadata = {
   title: "Mi perfil · Munay",
@@ -260,9 +261,7 @@ async function ContenidoPerfil({ searchParams }: Props) {
                 <span className="text-2xl tabular-nums sm:text-3xl">
                   {numero.format(metrica.valor)}
                 </span>
-                <span aria-hidden="true" className="text-base text-[#638d77]">
-                  ↗
-                </span>
+                <Icono nombre="arrow-up-right" tamano={16} className="text-[#638d77]" />
                 <span className="sr-only">{metrica.detalle}</span>
               </Link>
             </dd>

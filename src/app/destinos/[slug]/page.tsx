@@ -26,6 +26,7 @@ import { DisponibilidadVisita } from "@/features/destinos/disponibilidad-visita"
 import { ErrorDestinos } from "@/features/destinos/error-destinos";
 import { EsqueletoFicha } from "@/features/destinos/esqueletos";
 import { MapaFicha } from "@/features/destinos/mapa-ficha";
+import { Icono } from "@/features/ui/iconos";
 import {
   AvisoDestino,
   ContactoDestino,
@@ -127,10 +128,14 @@ async function ContenidoFicha({ params, searchParams }: Props) {
           </p>
           <a
             href="#resenas-del-destino"
-            className="inline-flex min-h-11 items-center rounded-full bg-[#e8eee6] px-4 text-sm font-semibold hover:bg-[#dbe8db] focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#e8eee6] px-4 text-sm font-semibold hover:bg-[#dbe8db] focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            {destino.calificacionPromedio !== null &&
-              `★ ${destino.calificacionPromedio} de 5 · `}
+            {destino.calificacionPromedio !== null && (
+              <>
+                <Icono nombre="star-filled" tamano={14} className="text-amber-600" />
+                <span>{destino.calificacionPromedio} de 5 ·</span>
+              </>
+            )}
             {destino.calificacionPromedio === null &&
               "Sin calificaciones todavía · "}
             {destino.totalResenas}{" "}

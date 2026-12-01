@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FavoritoDestino } from "./favorito-destino";
 import { CreditoFoto } from "./credito-foto";
 import { categorias, enlaceFicha, type Destino } from "./catalogo";
+import { Icono } from "@/features/ui/iconos";
 
 const formatoCalificacion = new Intl.NumberFormat("es-PE", {
   maximumFractionDigits: 2,
@@ -65,9 +66,11 @@ export function TarjetaDestino({
             {categorias[destino.categoria]}
           </p>
           {destino.calificacionPromedio !== null && (
-            <p className="font-medium text-[#465a50]">
-              <span aria-hidden="true">★ </span>
-              {formatoCalificacion.format(destino.calificacionPromedio)} de 5
+            <p className="inline-flex items-center gap-1 font-medium text-[#465a50]">
+              <Icono nombre="star-filled" tamano={14} className="text-amber-600" />
+              <span>
+                {formatoCalificacion.format(destino.calificacionPromedio)} de 5
+              </span>
               {Boolean(destino.totalResenas) && (
                 <span className="ms-1">
                   ({destino.totalResenas}{" "}

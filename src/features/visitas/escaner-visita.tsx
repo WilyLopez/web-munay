@@ -27,6 +27,7 @@ import {
 } from "./tipos";
 import { obtenerUbicacion } from "./ubicacion-visita";
 import { AvisoFueraRadio } from "./aviso-fuera-radio";
+import { Icono } from "@/features/ui/iconos";
 
 type ResultadoEscaneo =
   { modo: "real"; datos: Verificacion } | { modo: "demo"; fecha: string };
@@ -636,7 +637,7 @@ export function EscanerVisita({
               }}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 active:scale-95 transition-all"
             >
-              <span aria-hidden="true">🔄</span>
+              <Icono nombre="refresh" tamano={14} />
               <span>
                 Cámara {modoCamara === "environment" ? "frontal" : "trasera"}
               </span>

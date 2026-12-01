@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { actualizarFavorito } from "./acciones";
 import type { Destino } from "./catalogo";
+import { Icono } from "@/features/ui/iconos";
 
 export function FavoritoDestino({
   destino,
@@ -45,7 +46,10 @@ export function FavoritoDestino({
           }}
         >
           {compacto ? (
-            <span aria-hidden="true">{favoritoOptimista ? "♥" : "♡"}</span>
+            <Icono
+              nombre={favoritoOptimista ? "heart-filled" : "heart"}
+              tamano={20}
+            />
           ) : favoritoOptimista ? (
             "Quitar de guardados"
           ) : (
@@ -60,7 +64,7 @@ export function FavoritoDestino({
           onClick={(e) => e.stopPropagation()}
         >
           {compacto ? (
-            <span aria-hidden="true">♡</span>
+            <Icono nombre="heart" tamano={20} />
           ) : (
             "Inicia sesión para guardar"
           )}
